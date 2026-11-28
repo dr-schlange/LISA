@@ -30,6 +30,14 @@ static inline int hr_available() {
   release_usb_lock();
   return available;
 }
+#define HR_BATCH_MAX 16
+
+static inline size_t hr_read_bytes(uint8_t *buf, size_t size) {
+  acquire_usb_lock();
+  const size_t got = usb_hr.read(buf, size);
+  release_usb_lock();
+  return got;
+}
 static inline int hr_read() {
   acquire_usb_lock();
   const int byte = usb_hr.read();
@@ -115,12 +123,10 @@ static inline void handle_HR_handshake() {
   }
 }
 
-static inline void parse_message(HRMessage *msg) {
-  msg->cc = hr_read();
-  const uint16_t lo = hr_read();
-  const uint16_t hi = hr_read();
-  msg->value = lo | (hi << 8);
-  msg->flags = hr_read();
+static inline void parse_message(HRMessage *msg, const uint8_t *bytes) {
+  msg->cc = bytes[0];
+  msg->value = bytes[1] | (bytes[2] << 8);
+  msg->flags = bytes[3];
 }
 
 static inline void route_message(RuntimeState *gstate, VoiceAllocator *voices,
@@ -144,16 +150,28 @@ static inline void handle_HR(RuntimeState *gstate, VoiceAllocator *voices) {
     hr_messages_read = 0;
   }
 
-  while (hr_messages_read < hr_count && hr_available() >= 4) {
-    HRMessage msg;
+  uint8_t batch[4 * HR_BATCH_MAX];
+  while (hr_messages_read < hr_count) {
+    size_t n = hr_available() / 4;
+    if (n > (size_t)(hr_count - hr_messages_read))
+      n = hr_count - hr_messages_read;
+    if (n > HR_BATCH_MAX)
+      n = HR_BATCH_MAX;
+    if (n == 0)
+      break;
 
     FREEZE_STAGE(FZ_HR_READ);
-    parse_message(&msg);
-    FREEZE_LAST_HR(&msg);
-    FREEZE_STAGE(FZ_HR_ROUTE);
-    route_message(gstate, voices, &msg);
-
-    hr_messages_read++;
+    n = hr_read_bytes(batch, 4 * n) / 4;
+    if (n == 0)
+      break;
+    for (size_t i = 0; i < n; i++) {
+      HRMessage msg;
+      parse_message(&msg, batch + 4 * i);
+      FREEZE_LAST_HR(&msg);
+      FREEZE_STAGE(FZ_HR_ROUTE);
+      route_message(gstate, voices, &msg);
+      hr_messages_read++;
+    }
   }
 
   if (hr_messages_read == hr_count) {
