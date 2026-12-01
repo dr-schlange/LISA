@@ -168,7 +168,7 @@ Starting points:
 Note that this configuration relies on Nallely's Python API for LISA.
 This API is generated from a [YAML description](https://github.com/dr-schlange/nallely-midi/blob/main/nallely/lisa/lisa-pico.yaml), if you have another MIDI chart or any other device, you can write your own YAML description and generate your Python API from it.
 
-The [simulator](#live-engine-live-dynamic-wavetable-scanning-simulator) reproduces this engine on a computer if you want to try the ideas without the hardware. The sluggish mode is not implemented though, only a subset of LISA features are there, but that gives you a first appreciation about what the LIVE engine offers to you.
+The [simulator](#live-engine-live-dynamic-wavetable-scanning-simulator) reproduces this engine on a computer if you want to try the ideas without the hardware. Only a subset of LISA features are there, but the sluggish mode, the stereo spread (CC#13, CC#19) the pan (CC#14) and the per-table phase ratio are, and that gives you a first appreciation about what the LIVE engine offers to you.
 
 ## Stereo spread
 
@@ -439,7 +439,17 @@ This will run the server with the Trevor protocol, serve the UI on `http://local
 
 ### Differences with the actual LIVE engine
 
-Currently not all the CCs/parameters for LISA are implemented in this simulator. Currently, FM/FM-slew CC is not implemented, and obviously, the only available engine is the LIVE engine. The sluggish mode is also not implemented yet.
+> **Note:** the simulator is most likely LLM-generated code, written to follow the hardware implementation. The firmware is the reference: if the two disagree, the simulator is wrong.
+
+Currently not all the CCs/parameters for LISA are implemented in this simulator. Currently, FM/FM-slew CC is not implemented, and obviously, the only available engine is the LIVE engine.
+
+The [sluggish mode](#sluggish-mode) follows the firmware step by step (same laps/frames bookkeeping, same crossfade, CC#92, 93, 94, 105, 106, 107 with the same value mapping, on by default). Like the firmware, it only applies to tables in `circular` mode. One difference: the firmware recomputes the blended table once per main loop iteration, the simulator once per audio block (256 frames), so the exact moment of a fade step is not the same.
+
+The [stereo spread](#stereo-spread) and the pan use the firmware's formulas and placement modes (index, note, random, ping-pong). Differences: the gains are smoothed once per 256-frame block with coefficients rescaled to give the same time constant as the firmware's 32-frame blocks. The filter runs once per channel on the mixed signal instead of once per voice.
+
+The phase ratio (pitchwheel channels 5-8, `1 + raw / 1024` like the 14-bit MIDI path) is implemented, including negative values and 0. The phase offsets are implemented too (pitchwheel channels 9-12 spanning -0.5 to +0.5 cycle, added to the global offset of CC#125). Hard sync (CC#91), the phase reset (CC#126) and the retrigger (CC#124) are not.
+
+The simulator's filter is a simple state-variable filter that becomes unstable near the top of the cutoff range, so its coefficient is limited: above a cutoff CC of about 115 the simulator sounds darker than the firmware.
 
 ## MIDI Implementation (CC Chart)
 
