@@ -187,6 +187,10 @@ void handle_control(RuntimeState *gstate) {
 
   last_pot_read = millis();
 
+#ifdef NO_POTS
+  return;
+#endif
+
   float rT = analogRead(POT_TIMBRE) / 1023.0f;
   float rC = analogRead(POT_COLOR) / 1023.0f;
   float srcT = analogRead(POT_TIMBRE_MOD) / 1023.0f;
@@ -277,7 +281,7 @@ void handle_control(RuntimeState *gstate) {
 
   if (gstate->filter_enabled) {
 #if HAS_4_POTS
-    handle_pot_parameter(&(gstate->resonance), gstate, rC, 0.15f);
+    handle_pot_parameter((Parameter *)&(gstate->resonance), gstate, rC, 0.15f);
 #endif
   }
 

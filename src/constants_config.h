@@ -167,11 +167,15 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #define POT_CUTOFF A2     // GPIO28
 #define POT_COLOR_MOD A3  // GPIO29
 #define POT_RESONANCE A3  // GPIO29
-// RPI Pico W doen't have GPIO29
-#if defined(ARDUINO_RASPBERRY_PI_PICO) || defined(ARDUINO_RASPBERRY_PI_PICO_W)
+#ifndef HAS_4_POTS
+#if defined(ARDUINO_RASPBERRY_PI_PICO) ||                                      \
+    defined(ARDUINO_RASPBERRY_PI_PICO_W) ||                                    \
+    defined(ARDUINO_RASPBERRY_PI_PICO_2) ||                                    \
+    defined(ARDUINO_RASPBERRY_PI_PICO_2W)
 #define HAS_4_POTS 0
 #else
 #define HAS_4_POTS 1
+#endif
 #endif
 
 #if DEBUG
