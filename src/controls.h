@@ -281,7 +281,7 @@ void handle_control(RuntimeState *gstate) {
 
   if (gstate->filter_enabled) {
 #if HAS_4_POTS
-    handle_pot_parameter((Parameter *)&(gstate->resonance), gstate, rC, 0.15f);
+    handle_pot_parameter((Parameter *)&(gstate->resonance), gstate, srcC, 0.15f);
 #endif
   }
 
