@@ -442,6 +442,9 @@ static inline void setup_pins() {
   pinMode(ENCODER_CLK, INPUT_PULLUP);
   pinMode(ENCODER_DT, INPUT_PULLUP);
   pinMode(ENCODER_SW, INPUT_PULLUP);
+#ifdef POT_SWITCH_PIN
+  pinMode(POT_SWITCH_PIN, INPUT_PULLUP);
+#endif
 }
 
 #if DEBUG_FREEZE

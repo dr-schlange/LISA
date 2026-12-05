@@ -49,10 +49,13 @@ const char *const modes[] = {
 
 #define USE_UART_MIDI 0 // 0 = USB MIDI, 1 = UART MIDI
 
-// Voices config (audio block and sample rate are related)
+#ifndef MAX_VOICES
 #define MAX_VOICES 8
+#endif
 #define AUDIO_BLOCK 32
+#ifndef SAMPLE_RATE
 #define SAMPLE_RATE 44100
+#endif
 
 // Unison mode needs pairs voices
 static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
@@ -60,7 +63,9 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 // Screen
 #define SSD1306 1 // ssd1306 display
 // #define SH110X 1// sh110x display
+#ifndef USE_SCREEN
 #define USE_SCREEN 1
+#endif
 #define OLED_SDA 0
 #define OLED_SCL 1
 #define SCOPE_WIDTH 128
@@ -86,6 +91,9 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #define MIDI_COLOR_MOD 17
 #define MIDI_FM_SLEW 18
 #define MIDI_SPREAD_MODE 19
+#define MIDI_B6 20
+#define MIDI_B7 21
+#define MIDI_B8 22
 #define MIDI_SUSTAIN 64
 #define MIDI_RESONANCE 71
 #define MIDI_CUTOFF 74
@@ -167,16 +175,15 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #define POT_CUTOFF A2     // GPIO28
 #define POT_COLOR_MOD A3  // GPIO29
 #define POT_RESONANCE A3  // GPIO29
-#ifndef HAS_4_POTS
-#if defined(ARDUINO_RASPBERRY_PI_PICO) ||                                      \
-    defined(ARDUINO_RASPBERRY_PI_PICO_W) ||                                    \
-    defined(ARDUINO_RASPBERRY_PI_PICO_2) ||                                    \
-    defined(ARDUINO_RASPBERRY_PI_PICO_2W)
-#define HAS_4_POTS 0
+#ifndef NUM_POTS
+#if defined(ARDUINO_RASPBERRY_PI_PICO) || defined(ARDUINO_RASPBERRY_PI_PICO_W) ||  \
+    defined(ARDUINO_RASPBERRY_PI_PICO_2) || defined(ARDUINO_RASPBERRY_PI_PICO_2W)
+#define NUM_POTS 3
 #else
-#define HAS_4_POTS 1
+#define NUM_POTS 4
 #endif
 #endif
+static_assert(NUM_POTS >= 0 && NUM_POTS <= 4, "NUM_POTS must be 0 to 4");
 
 #if DEBUG
 #define DEBUG_PRINTLN(...) Serial.println(__VA_ARGS__)

@@ -1,6 +1,10 @@
 SOURCES = $(shell find . -name "*.ino" -o -name "*.h")
 BUILD_DIR = ./build
 
+ifdef CONFIG
+include configs/$(CONFIG).mk
+endif
+
 BOARD ?= rp2040
 
 ifeq ($(BOARD),rp2040)
@@ -8,29 +12,29 @@ ifeq ($(BOARD),rp2040)
 FQBN_FLAG =
 BOARD_ID = rpipico
 BOOT_DRIVE = RPI-RP2
-BOARD_FLAGS =
 
 else ifeq ($(BOARD),rp2350)
-# rp2350 board
+# rp2350 board, the clone has GPIO29 free
 FQBN_FLAG = --fqbn rp2040:rp2040:rpipico2:flash=4194304_65536,freq=150,opt=Optimize3,dbgport=Serial,usbstack=tinyusb
 BOARD_ID = rpipico2
 BOOT_DRIVE = RP2350
-BOARD_FLAGS = -DHAS_4_POTS=1
+POTS ?= 4
 
 else
 $(error BOARD must be rp2040 or rp2350)
 endif
 
-POTS ?= 1
-ifeq ($(POTS),0)
-# if no pot (only falshing the board, nothing soldered)
-BOARD_FLAGS += -DNO_POTS=1
-endif
+CONFIG_FLAGS = $(if $(VOICES),-DMAX_VOICES=$(VOICES)) \
+	$(if $(SAMPLE_RATE),-DSAMPLE_RATE=$(SAMPLE_RATE)) \
+	$(if $(POTS),-DNUM_POTS=$(POTS)) \
+	$(if $(SCREEN),-DUSE_SCREEN=$(SCREEN)) \
+	$(if $(POT_SWITCH),-DPOT_SWITCH_PIN=$(POT_SWITCH))
 
 UF2 = $(BUILD_DIR)/rp2040.rp2040.$(BOARD_ID)/LISA.ino.uf2
-IMAGE = $(BUILD_DIR)/LISA-$(BOARD).uf2
+IMAGE = $(BUILD_DIR)/LISA-$(or $(CONFIG),$(BOARD)).uf2
+FLAGS_FILE = $(BUILD_DIR)/flags-$(BOARD).txt
 
-.PHONY: all clean upload test
+.PHONY: all clean upload test FORCE
 
 all: compile
 
@@ -39,8 +43,12 @@ compile: $(IMAGE)
 $(IMAGE): $(UF2)
 	cp $< $@
 
-$(UF2): $(SOURCES)
-	arduino-cli compile $(FQBN_FLAG) --export-binaries --build-property "build.extra_flags=-include \"$(CURDIR)/src/usb_audio.h\" $(BOARD_FLAGS)"
+$(FLAGS_FILE): FORCE
+	@mkdir -p $(BUILD_DIR)
+	@echo '$(CONFIG_FLAGS)' | cmp -s - $@ || echo '$(CONFIG_FLAGS)' > $@
+
+$(UF2): $(SOURCES) $(FLAGS_FILE)
+	arduino-cli compile $(FQBN_FLAG) --export-binaries --build-property "build.extra_flags=-include \"$(CURDIR)/src/usb_audio.h\" $(CONFIG_FLAGS)"
 
 upload: $(IMAGE)
 	-python -c "from nallely.lisa.lisa_pico import Lisa; lisa = Lisa(); lisa.control_change(127, 127); lisa.close()"

@@ -15,8 +15,11 @@
 // sketch (USB_AUDIO_SKETCH), the core never sees that copy.
 #if !defined(USB_AUDIO_SKETCH) && !defined(USB_AUDIO_CFG_H)
 #define USB_AUDIO_CFG_H
-// Must equal SAMPLE_RATE, the core cannot see constants_config.h.
+#ifdef SAMPLE_RATE
+#define USB_AUDIO_RATE SAMPLE_RATE
+#else
 #define USB_AUDIO_RATE 44100
+#endif
 #define USB_AUDIO_CHANNELS 2
 #define USB_AUDIO_BYTES 2
 

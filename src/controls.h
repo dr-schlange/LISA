@@ -170,6 +170,28 @@ static inline void update_kinetic_physics(RuntimeState *gstate,
   }
 }
 
+#ifdef POT_SWITCH_PIN
+static inline void handle_pots_as_cc(RuntimeState *gstate, bool just_on) {
+  static const uint8_t pins[4] = {POT_A, POT_B, POT_C, POT_D};
+  static const uint8_t ccs[4] = {MIDI_B5, MIDI_B6, MIDI_B7, MIDI_B8};
+  static float smooth[4];
+  static int16_t last[4];
+  for (int i = 0; i < NUM_POTS; i++) {
+    const float raw = analogRead(pins[i]) / 1023.0f;
+    if (just_on) {
+      smooth[i] = raw;
+      last[i] = -1;
+    }
+    smooth[i] += (raw - smooth[i]) * 0.15f;
+    const float scaled = smooth[i] * 127.f;
+    if (last[i] < 0 || fabsf(scaled - last[i]) > 0.75f) {
+      last[i] = (int16_t)(scaled + 0.5f);
+      send_midi_cc(ccs[i], (uint8_t)last[i], gstate->midi_ch);
+    }
+  }
+}
+#endif
+
 #define SMOOTH_POT 0.06f
 
 void handle_control(RuntimeState *gstate) {
@@ -187,14 +209,33 @@ void handle_control(RuntimeState *gstate) {
 
   last_pot_read = millis();
 
-#ifdef NO_POTS
-  return;
+  if (NUM_POTS == 0)
+    return;
+
+#ifdef POT_SWITCH_PIN
+  static uint8_t switch_count = 0;
+  static bool pots_send_cc = false;
+  if (digitalRead(POT_SWITCH_PIN) == LOW) {
+    switch_count = min<uint8_t>(switch_count + 1, 3);
+  } else {
+    switch_count = switch_count ? switch_count - 1 : 0;
+  }
+  const bool switch_on = pots_send_cc ? switch_count > 0 : switch_count >= 3;
+  if (switch_on) {
+    handle_pots_as_cc(gstate, !pots_send_cc);
+    pots_send_cc = true;
+    return;
+  }
+  if (pots_send_cc) {
+    pots_send_cc = false;
+    lock_mapped_pots(gstate, true);
+  }
 #endif
 
   float rT = analogRead(POT_TIMBRE) / 1023.0f;
   float rC = analogRead(POT_COLOR) / 1023.0f;
   float srcT = analogRead(POT_TIMBRE_MOD) / 1023.0f;
-#if HAS_4_POTS
+#if NUM_POTS >= 4
   float srcC = analogRead(POT_COLOR_MOD) / 1023.0f;
 #else
   float srcC = 0.5f;
@@ -271,17 +312,20 @@ void handle_control(RuntimeState *gstate) {
     SCHEDULE_REFRESH(gstate);
 
   } else if (gstate->midi_enabled) {
-    handle_pot_parameter(gstate->A, gstate, rT, p1_smooth_pot);
-    handle_pot_parameter(gstate->B, gstate, rC, p2_smooth_pot);
+    if (NUM_POTS >= 1)
+      handle_pot_parameter(gstate->A, gstate, rT, p1_smooth_pot);
+    if (NUM_POTS >= 2)
+      handle_pot_parameter(gstate->B, gstate, rC, p2_smooth_pot);
   }
 
-  if (gstate->C) {
+  if (NUM_POTS >= 3 && gstate->C) {
     handle_pot_parameter(gstate->C, gstate, srcT, p3_smooth_pot);
   }
 
   if (gstate->filter_enabled) {
-#if HAS_4_POTS
-    handle_pot_parameter((Parameter *)&(gstate->resonance), gstate, srcC, 0.15f);
+#if NUM_POTS >= 4
+    handle_pot_parameter((Parameter *)&(gstate->resonance), gstate, srcC,
+                         0.15f);
 #endif
   }
 

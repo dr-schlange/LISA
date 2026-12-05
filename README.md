@@ -364,11 +364,18 @@ make test      # runs the all the defined tests
 make testX     # runs the test X (e.g: "make test3" runs the test3)
 ```
 
+A hardware configuration is a file in `configs/` (e.g. `configs/rp2350-full.mk`) that sets any of `BOARD` (`rp2040` or `rp2350`), `VOICES`, `SAMPLE_RATE`, `POTS` (0 to 4, wired in the order timbre, color, cutoff, resonance, with pots missing the firmware ignores their inputs) `SCREEN` (0 or 1) and `POT_SWITCH` (GPIO of the pot switch, no switch if left out). A variable left out keeps the firmware default. Pass the file name without its extension:
+
+```
+make CONFIG=rp2350-bare         # builds build/LISA-rp2350-bare.uf2
+make CONFIG=rp2350-full upload  # flashes build/LISA-rp2350-full.uf2
+```
+
 ## Schematic & Wiring
 
 For this project I use RP2040 Zero model, so adjust GPIO numbers for your board.
 
-### 1. Audio Output (I2S DAC)
+### Audio Output (I2S DAC)
 
 This part is optional if you only use LISA through its [USB audio](#usb-audio) output.
 
@@ -379,16 +386,21 @@ Connect your **PCM5102** or similar I2S DAC:
 - **LCK (LRCK)** -> Pico GP11
 - **BCK (BCLK)** -> Pico GP10
 - **DIN (DATA)** -> Pico GP9
+- **XMT** -> **PCM5102 3.3v** (if your board has this one)
 
-### 2. Control & Display
+### Control & Display
 
 - **OLED SDA** -> Pico GP0
 - **OLED SCL** -> Pico GP1
+- **OLED VCC** -> Pico 3.3V
+- **OLED GND** -> Pico GND
 - **Encoder CLK** -> Pico GP2
 - **Encoder DT** -> Pico GP3
 - **Encoder SW** -> Pico GP4
+- **Encoder VCC** -> Pico 3.3v
+- **Encoder GND** -> Pico GND
 
-### 3. Potentiometers (ADC)
+### Potentiometers (ADC)
 
 Connect the outer pins to 3.3V and GND, and the center wiper to:
 
@@ -397,9 +409,14 @@ Connect the outer pins to 3.3V and GND, and the center wiper to:
 - **Pot 3 (CV1)** -> GP28
 - **Pot 4 (CV2)** -> GP29 (Raspberry Pico & Pico W don't have GP29!)
 
-### 4. MIDI Input (UART)
+### MIDI Input via UART (optional)
 
 Connect your MIDI Jack via a 6N138 optocoupler circuit to **GP13**.
+
+### ON/OFF Switch (optional)
+
+- Switch common pin -> Pico GND
+- Switch other pin -> Pico GPx (exact GPIO configurable from `*.mk` file)
 
 ## LIVE engine (Live Dynamic Wavetable Scanning) simulator
 
@@ -473,6 +490,9 @@ LISA responds to the following Control Change (CC) messages on the selected MIDI
 | **17**                        | Color Modulation Amount                                           |
 | **18**                        | FM slew                                                           |
 | **19**                        | Spread mode (0: voice index, 32: note, 64: random, 96: ping-pong) |
+| **20**                        | b6 (send CC only, pot B with the pot switch on)                   |
+| **21**                        | b7 (send CC only, pot C with the pot switch on)                   |
+| **22**                        | b8 (send CC only, pot D with the pot switch on)                   |
 | **64**                        | Sustain (Hold notes)                                              |
 | **71**                        | Filter Resonance                                                  |
 | **74**                        | Filter Cutoff                                                     |
@@ -490,7 +510,7 @@ LISA responds to the following Control Change (CC) messages on the selected MIDI
 | **101**                       | b2 (send CC only)                                                 |
 | **102**                       | b3 (send CC only)                                                 |
 | **103**                       | b4 (send CC only)                                                 |
-| **104**                       | b5 (send CC only)                                                 |
+| **104**                       | b5 (send CC only, pot A with the pot switch on)                   |
 | **105**                       | Automatic sluggish factor (\*\*\*)                                |
 | **106**                       | Sluggish factor (\*\*\*)                                          |
 | **107**                       | Sluggish level external control (\*\*\*)                          |
@@ -524,7 +544,9 @@ LISA responds to the following Control Change (CC) messages on the selected MIDI
 CC#100-104 are sent by the button B or C depending on the row you are located in the **ALL PARAMETERS** mode.
 They are sent CCs that are here mainly to provide extra actions to LISA used as a MIDI controller in general, and can achieve internal rewiring if used with Nallely.
 
-In Nallely, you can remap each parameter `b1` to `b5` to any port of Nallely session, and you can reroute them also on other LISA's parameters (you can map `b1` on the `cutoff` for example).
+A switch between a GPIO and GND (`POT_SWITCH` in a config, GPIO7 in `rp2350-full`; without it there is no switch) changes what the pots do. Open (default): the pots drive LISA's parameters as usual. Closed: the pots A, B, C and D only send CC#104 (b5), CC#20 (b6), CC#21 (b7) and CC#22 (b8), and LISA's own parameters stay untouched, so you decide in Nallely where each pot goes. Only the pots that exist (`POTS`) send. When the switch is opened again, the pots catch up with the parameters before they take over (no jump).
+
+In Nallely, you can remap each parameter `b1` to `b8` to any port of Nallely session, and you can reroute them also on other LISA's parameters (you can map `b1` on the `cutoff` for example).
 
 \* Note: in `dev mode`, CC#127 have 2 specific values it can use:
 
