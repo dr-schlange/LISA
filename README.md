@@ -490,9 +490,6 @@ LISA responds to the following Control Change (CC) messages on the selected MIDI
 | **17**                        | Color Modulation Amount                                           |
 | **18**                        | FM slew                                                           |
 | **19**                        | Spread mode (0: voice index, 32: note, 64: random, 96: ping-pong) |
-| **20**                        | b6 (send CC only, pot B with the pot switch on)                   |
-| **21**                        | b7 (send CC only, pot C with the pot switch on)                   |
-| **22**                        | b8 (send CC only, pot D with the pot switch on)                   |
 | **64**                        | Sustain (Hold notes)                                              |
 | **71**                        | Filter Resonance                                                  |
 | **74**                        | Filter Cutoff                                                     |
@@ -506,11 +503,11 @@ LISA responds to the following Control Change (CC) messages on the selected MIDI
 | **97**                        | Wavetable 2 mix level (\*\*)                                      |
 | **98**                        | Wavetable 3 mix level (\*\*)                                      |
 | **99**                        | Wavetable 4 mix level (\*\*)                                      |
-| **100**                       | b1 (send CC only)                                                 |
-| **101**                       | b2 (send CC only)                                                 |
-| **102**                       | b3 (send CC only)                                                 |
-| **103**                       | b4 (send CC only)                                                 |
-| **104**                       | b5 (send CC only, pot A with the pot switch on)                   |
+| **100**                       | b1 (send CC only, pot A with the pot switch on)                   |
+| **101**                       | b2 (send CC only, pot B with the pot switch on)                   |
+| **102**                       | b3 (send CC only, pot C with the pot switch on)                   |
+| **103**                       | b4 (send CC only, pot D with the pot switch on)                   |
+| **104**                       | b5 (send CC only)                                                 |
 | **105**                       | Automatic sluggish factor (\*\*\*)                                |
 | **106**                       | Sluggish factor (\*\*\*)                                          |
 | **107**                       | Sluggish level external control (\*\*\*)                          |
@@ -544,9 +541,9 @@ LISA responds to the following Control Change (CC) messages on the selected MIDI
 CC#100-104 are sent by the button B or C depending on the row you are located in the **ALL PARAMETERS** mode.
 They are sent CCs that are here mainly to provide extra actions to LISA used as a MIDI controller in general, and can achieve internal rewiring if used with Nallely.
 
-A switch between a GPIO and GND (`POT_SWITCH` in a config, GPIO7 in `rp2350-full`; without it there is no switch) changes what the pots do. Open (default): the pots drive LISA's parameters as usual. Closed: the pots A, B, C and D only send CC#104 (b5), CC#20 (b6), CC#21 (b7) and CC#22 (b8), and LISA's own parameters stay untouched, so you decide in Nallely where each pot goes. Only the pots that exist (`POTS`) send. When the switch is opened again, the pots catch up with the parameters before they take over (no jump).
+A switch between a GPIO and GND (`POT_SWITCH` in a config, GPIO7 in `rp2350-full`; without it there is no switch) changes what the pots do. Open (default): the pots drive LISA's parameters as usual. Closed: the pots A, B, C and D only send CC#100 (b1), CC#101 (b2), CC#102 (b3) and CC#103 (b4), and LISA's own parameters stay untouched, so you decide in Nallely where each pot goes. Only the pots that exist (`POTS`) send. When the switch is opened again, the pots catch up with the parameters before they take over (no jump, the pot has to come back to the previous value it had to continue the change).
 
-In Nallely, you can remap each parameter `b1` to `b8` to any port of Nallely session, and you can reroute them also on other LISA's parameters (you can map `b1` on the `cutoff` for example).
+In Nallely, you can remap each parameter `b1` to `b5` to any port of Nallely session, and you can reroute them also on other LISA's parameters (you can map `b1` on the `cutoff` for example, or the wavetables phase ratio, etc).
 
 \* Note: in `dev mode`, CC#127 have 2 specific values it can use:
 

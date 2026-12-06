@@ -91,9 +91,6 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #define MIDI_COLOR_MOD 17
 #define MIDI_FM_SLEW 18
 #define MIDI_SPREAD_MODE 19
-#define MIDI_B6 20
-#define MIDI_B7 21
-#define MIDI_B8 22
 #define MIDI_SUSTAIN 64
 #define MIDI_RESONANCE 71
 #define MIDI_CUTOFF 74

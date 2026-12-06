@@ -173,7 +173,7 @@ static inline void update_kinetic_physics(RuntimeState *gstate,
 #ifdef POT_SWITCH_PIN
 static inline void handle_pots_as_cc(RuntimeState *gstate, bool just_on) {
   static const uint8_t pins[4] = {POT_A, POT_B, POT_C, POT_D};
-  static const uint8_t ccs[4] = {MIDI_B5, MIDI_B6, MIDI_B7, MIDI_B8};
+  static const uint8_t ccs[4] = {MIDI_B1, MIDI_B2, MIDI_B3, MIDI_B4};
   static float smooth[4];
   static int16_t last[4];
   for (int i = 0; i < NUM_POTS; i++) {
@@ -213,8 +213,8 @@ void handle_control(RuntimeState *gstate) {
     return;
 
 #ifdef POT_SWITCH_PIN
-  static uint8_t switch_count = 0;
   static bool pots_send_cc = false;
+  static uint8_t switch_count = 0;
   if (digitalRead(POT_SWITCH_PIN) == LOW) {
     switch_count = min<uint8_t>(switch_count + 1, 3);
   } else {
