@@ -223,35 +223,7 @@ void handle_menu(RuntimeState *gstate) {
         } else {
           gstate->pots_row_state = (PotsRow)(next_row % ROW_NUM);
         }
-        switch (gstate->pots_row_state) {
-        case ROW_GENERAL:
-          map_abc_pots(gstate, (Parameter *)&(gstate->master_volume),
-                       (Parameter *)&(gstate->b1), (Parameter *)&(gstate->b2));
-          break;
-        case ROW_TIMBRE:
-          map_abc_pots(gstate, (Parameter *)&(gstate->timbre),
-                       (Parameter *)&(gstate->timbre_mod),
-                       (Parameter *)&(gstate->fm_mod));
-          break;
-        case ROW_COLOR:
-          map_abc_pots(gstate, (Parameter *)&(gstate->color),
-                       (Parameter *)&(gstate->color_mod),
-                       (Parameter *)&(gstate->b3));
-          break;
-        case ROW_FILTER:
-          map_abc_pots(
-              gstate,
-              gstate->filter_enabled ? (Parameter *)&(gstate->cutoff) : NULL,
-              gstate->filter_enabled ? (Parameter *)&(gstate->resonance) : NULL,
-              gstate->filter_enabled ? &(gstate->filter_type) : NULL);
-          break;
-        case ROW_ENVELOPE:
-          map_abc_pots(gstate, (Parameter *)&(gstate->env_attack),
-                       (Parameter *)&(gstate->env_release),
-                       (Parameter *)&(gstate->b4));
-          break;
-        }
-        // lock the new mapped pots
+        apply_row_mapping(gstate, gstate->pots_row_state);
         lock_mapped_pots(gstate, true);
         SCHEDULE_REFRESH(gstate);
         break;
@@ -385,8 +357,7 @@ void handle_menu(RuntimeState *gstate) {
       gstate->display_state = ALL_PARAMS_MODE;
       gstate->pots_row_state = ROW_GENERAL;
       lock_all_parameters(gstate, true);
-      map_abc_pots(gstate, (Parameter *)&(gstate->master_volume),
-                   (Parameter *)&(gstate->b1), (Parameter *)&(gstate->b2));
+      apply_row_mapping(gstate, ROW_GENERAL);
       SCHEDULE_REFRESH(gstate);
       break;
 
@@ -399,7 +370,7 @@ void handle_menu(RuntimeState *gstate) {
         gstate->pots_row_state = ROW_ENGINE_SELECT;
         break;
       default:
-        lock_mapped_pots(gstate, !(gstate->A->screen_locked));
+        lock_mapped_pots(gstate, !mapped_pots_locked(gstate));
         break;
       }
       SCHEDULE_REFRESH(gstate);

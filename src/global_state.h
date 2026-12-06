@@ -20,13 +20,6 @@ enum DisplayMode {
   GLOBAL_SETTINGS
 };
 
-enum MidiControllerMode {
-  CONTROLLER_MODE_OFF,
-  CONTROLLER_BOTH,
-  CONTROLLER_ONLY,
-  CONTROLLER_NUM,
-};
-
 enum ResolutionMode {
   RES_RAW,
   RES_CATCHUP,
@@ -72,7 +65,8 @@ enum GlobalSettings {
   uint8_t gpio;                                                                \
   bool screen_locked;                                                          \
   ResolutionMode resolution_mode;                                              \
-  uint8_t midi_cc
+  uint8_t midi_cc;                                                             \
+  int8_t catchup_side // which side of the pots is the current value
 
 struct Parameter {
   BASE_PARAMETER;
@@ -200,9 +194,6 @@ struct RuntimeState {
   Encoder encoder;
   EncoderStatus encoder_status;
 
-  // MIDI controller mode
-  MidiControllerMode controller_mode;
-
   // Parameters
   ExtParameter timbre;
   ExtParameter color;
@@ -233,6 +224,7 @@ struct RuntimeState {
   Parameter *A;
   Parameter *B;
   Parameter *C;
+  Parameter *D;
 
   volatile bool system_ready;
 };
@@ -280,7 +272,6 @@ static inline void init_global_state(RuntimeState *gstate) {
   gstate->oscilloscope_enabled = true;
   gstate->encoder = EncoderNew(ENCODER_CLK, ENCODER_DT, ENCODER_SW);
   gstate->encoder_status = NO_ACTION;
-  gstate->controller_mode = CONTROLLER_BOTH;
 
   gstate->timbre = ExtParameterNew(POT_A, MIDI_TIMBRE, 0.4f);
   gstate->color = ExtParameterNew(POT_B, MIDI_COLOR, 0.3f);
@@ -310,49 +301,98 @@ static inline void init_global_state(RuntimeState *gstate) {
   gstate->A = (Parameter *)&(gstate->timbre);
   gstate->B = (Parameter *)&(gstate->color);
   gstate->C = (Parameter *)&(gstate->cutoff);
+  gstate->D = (Parameter *)&(gstate->resonance);
   gstate->glob_settings_edit_param = NULL;
   gstate->system_ready = false;
 }
 
-// locks only parameters which have a binding towards physical buttons
+static inline void set_screen_lock(Parameter *param, bool status) {
+  param->screen_locked = status;
+  param->catchup_side = 0;
+}
+
 static inline void lock_all_parameters(RuntimeState *gstate, bool status) {
-  gstate->timbre.screen_locked = status;
-  gstate->color.screen_locked = status;
-  gstate->cutoff.screen_locked = status;
-  gstate->resonance.screen_locked = status;
-  gstate->timbre_mod.screen_locked = status;
-  gstate->color_mod.screen_locked = status;
-  gstate->fm_mod.screen_locked = status;
-  gstate->master_volume.screen_locked = status;
-  gstate->env_attack.screen_locked = status;
-  gstate->env_release.screen_locked = status;
-  gstate->b1.screen_locked = status;
-  gstate->b2.screen_locked = status;
-  gstate->b3.screen_locked = status;
-  gstate->b4.screen_locked = status;
-  gstate->b5.screen_locked = status;
-  gstate->filter_type.screen_locked = status;
-  gstate->gain.screen_locked = status;
-  gstate->fm_slew.screen_locked = status;
-  gstate->unison_detune.screen_locked = status;
+  Parameter *params[] = {(Parameter *)&gstate->timbre,
+                         (Parameter *)&gstate->color,
+                         (Parameter *)&gstate->cutoff,
+                         (Parameter *)&gstate->resonance,
+                         (Parameter *)&gstate->timbre_mod,
+                         (Parameter *)&gstate->color_mod,
+                         (Parameter *)&gstate->fm_mod,
+                         (Parameter *)&gstate->master_volume,
+                         (Parameter *)&gstate->env_attack,
+                         (Parameter *)&gstate->env_release,
+                         (Parameter *)&gstate->b1,
+                         (Parameter *)&gstate->b2,
+                         (Parameter *)&gstate->b3,
+                         (Parameter *)&gstate->b4,
+                         (Parameter *)&gstate->b5,
+                         &gstate->filter_type,
+                         &gstate->gain,
+                         &gstate->fm_slew,
+                         (Parameter *)&gstate->unison_detune};
+  for (Parameter *param : params)
+    set_screen_lock(param, status);
 }
 
 static inline void lock_mapped_pots(RuntimeState *gstate, bool status) {
-  gstate->A->screen_locked = status;
-  gstate->B->screen_locked = status;
-  gstate->C->screen_locked = status;
+  Parameter *mapped[] = {gstate->A, gstate->B, gstate->C};
+  for (Parameter *param : mapped)
+    if (param)
+      set_screen_lock(param, status);
+}
+
+static inline bool mapped_pots_locked(RuntimeState *gstate) {
+  Parameter *first =
+      gstate->A ? gstate->A : (gstate->B ? gstate->B : gstate->C);
+  return first && first->screen_locked;
 }
 
 static inline void map_abc_pots(RuntimeState *gstate, Parameter *A,
                                 Parameter *B, Parameter *C) {
   if (gstate->A = A) {
     gstate->A->gpio = POT_A;
+    gstate->A->catchup_side = 0;
   }
   if (gstate->B = B) {
     gstate->B->gpio = POT_B;
+    gstate->B->catchup_side = 0;
   }
   if (gstate->C = C) {
     gstate->C->gpio = POT_C;
+    gstate->C->catchup_side = 0;
+  }
+}
+
+static inline void apply_row_mapping(RuntimeState *gstate, PotsRow row) {
+  switch (row) {
+  case ROW_GENERAL:
+    map_abc_pots(gstate, (Parameter *)&(gstate->master_volume),
+                 (Parameter *)&(gstate->unison_detune),
+                 (Parameter *)&(gstate->b1));
+    break;
+  case ROW_TIMBRE:
+    map_abc_pots(gstate, (Parameter *)&(gstate->timbre),
+                 (Parameter *)&(gstate->timbre_mod),
+                 (Parameter *)&(gstate->fm_mod));
+    break;
+  case ROW_COLOR:
+    map_abc_pots(gstate, (Parameter *)&(gstate->color),
+                 (Parameter *)&(gstate->color_mod), (Parameter *)&(gstate->b2));
+    break;
+  case ROW_FILTER:
+    map_abc_pots(
+        gstate, gstate->filter_enabled ? (Parameter *)&(gstate->cutoff) : NULL,
+        gstate->filter_enabled ? (Parameter *)&(gstate->resonance) : NULL,
+        gstate->filter_enabled ? &(gstate->filter_type) : NULL);
+    break;
+  case ROW_ENVELOPE:
+    map_abc_pots(gstate, (Parameter *)&(gstate->env_attack),
+                 (Parameter *)&(gstate->env_release),
+                 (Parameter *)&(gstate->b3));
+    break;
+  default:
+    break;
   }
 }
 

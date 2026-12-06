@@ -13,31 +13,14 @@
 #include <cstdint>
 // clang-format on
 
-static inline void midi_cc_forward(RuntimeState *gstate, uint8_t cc,
-                                   uint8_t raw_value) {
-  if (gstate->controller_mode == CONTROLLER_BOTH ||
-      gstate->controller_mode == CONTROLLER_ONLY)
-    send_midi_cc(cc, raw_value, gstate->midi_ch);
+#define CLOSENESS 0.01f
+
+static inline int8_t catchup_side_of(float pot, float value) {
+  return pot > value ? 1 : -1;
 }
 
-static inline void midi_cc_forward_(uint8_t cc, uint8_t raw_value,
-                                    uint8_t midi_ch, MidiControllerMode mode) {
-  if (mode == CONTROLLER_BOTH || mode == CONTROLLER_ONLY)
-    send_midi_cc(cc, raw_value, midi_ch);
-}
-
-static inline void set_parameter(RuntimeState *gstate, volatile float *field,
-                                 float val) {
-  if (gstate->controller_mode == CONTROLLER_BOTH ||
-      gstate->controller_mode == CONTROLLER_MODE_OFF)
-    *field = val;
-}
-
-static inline void set_parameter_(Parameter *param, volatile float val,
-                                  MidiControllerMode mode) {
-  if (mode == CONTROLLER_BOTH || mode == CONTROLLER_MODE_OFF) {
-    param->value = val;
-  }
+static inline bool catchup_reached(float pot, float value, int8_t side) {
+  return (pot - value) * side <= CLOSENESS;
 }
 
 static inline uint8_t peek_pot_quantized(Parameter *param, float raw_value,
@@ -57,13 +40,18 @@ static inline uint8_t peek_pot_quantized(Parameter *param, float raw_value,
   return (uint8_t)(param->smoothed * 127.f);
 }
 
-#define CLOSENESS 0.01f
-
 static inline void handle_pot_parameter(Parameter *param, RuntimeState *gstate,
                                         float raw_value,
                                         float smoothing_factor) {
   if (param == NULL) {
     return;
+  }
+
+  // First poll since the lock
+  if (param->screen_locked && param->resolution_mode == RES_CATCHUP &&
+      param->catchup_side == 0) {
+    param->smoothed = raw_value;
+    param->catchup_side = catchup_side_of(raw_value, param->value);
   }
 
   // quantizing for comparison
@@ -73,9 +61,10 @@ static inline void handle_pot_parameter(Parameter *param, RuntimeState *gstate,
       return;
     }
     if (param->screen_locked && param->resolution_mode == RES_CATCHUP) {
-      // catchup!
-      if (fabsf(param->smoothed - param->value) < CLOSENESS) {
+      // catchup! The pot reached the value, or crossed it since the lock
+      if (catchup_reached(param->smoothed, param->value, param->catchup_side)) {
         param->screen_locked = false;
+        param->catchup_side = 0;
       }
       return;
     }
@@ -91,13 +80,10 @@ static inline void handle_pot_parameter(Parameter *param, RuntimeState *gstate,
       param->value = param->smoothed;
     }
 
-    const MidiControllerMode mode = gstate->controller_mode;
-
-    // RAW
-    set_parameter_(param, param->smoothed, mode);
+    param->value = param->smoothed;
     if (param->extended) {
-      midi_cc_forward_(((ExtParameter *)param)->midi_cc, quantized,
-                       gstate->midi_ch, mode);
+      send_midi_cc(((ExtParameter *)param)->midi_cc, quantized,
+                   gstate->midi_ch);
     }
 
     SCHEDULE_REFRESH(gstate);
@@ -157,15 +143,12 @@ static inline void update_kinetic_physics(RuntimeState *gstate,
   param->value = next_value;
   param->kinetic.velocity = velocity;
 
-  set_parameter_((Parameter *)param, param->value, gstate->controller_mode);
-
   const uint8_t midi_value = (uint8_t)(param->value * 127.f);
   const uint8_t last_midi = param->kinetic.last_midi_send;
   // limit senf freq, seems to block the device otherwise when too much
   // oscillation
   if (midi_value != last_midi) {
-    midi_cc_forward_(param->midi_cc, midi_value, gstate->midi_ch,
-                     gstate->controller_mode);
+    send_midi_cc(param->midi_cc, midi_value, gstate->midi_ch);
     param->kinetic.last_midi_send = midi_value;
   }
 }
@@ -334,8 +317,7 @@ void handle_control(RuntimeState *gstate) {
 
   if (gstate->filter_enabled) {
 #if NUM_POTS >= 4
-    handle_pot_parameter((Parameter *)&(gstate->resonance), gstate, srcC,
-                         0.15f);
+    handle_pot_parameter(gstate->D, gstate, srcC, 0.15f);
 #endif
   }
 
