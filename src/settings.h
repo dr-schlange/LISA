@@ -20,7 +20,7 @@ typedef struct __attribute__((packed)) {
   float master_volume, env_attack, env_release;
   float timbre, color, timb_mod, color_mod;
   float cutoff, resonance, type;
-  float b1, b2, b3, b4, b5;
+  float b1, b2, b3, b4, b5, b6, b7, b8;
   // kinetic config
   float mv_kinetic_mass, mv_kinetic_damping, mv_kinetic_stiffness;
   float envatk_kinetic_mass, envatk_kinetic_damping, envatk_kinetic_stiffness;
@@ -62,6 +62,9 @@ static inline SettingsSnapshot snapshot_from(const RuntimeState *s) {
                             s->b3.value,
                             s->b4.value,
                             s->b5.value,
+                            s->b6.value,
+                            s->b7.value,
+                            s->b8.value,
                             s->master_volume.kinetic.mass.value,
                             s->master_volume.kinetic.damping.value,
                             s->master_volume.kinetic.stiffness.value,
@@ -150,6 +153,9 @@ inline bool save_settings(const RuntimeState *gstate) {
   doc["b3"] = gstate->b3.value;
   doc["b4"] = gstate->b4.value;
   doc["b5"] = gstate->b5.value;
+  doc["b6"] = gstate->b6.value;
+  doc["b7"] = gstate->b7.value;
+  doc["b8"] = gstate->b8.value;
 
   doc["mvkinmas"] = gstate->master_volume.kinetic.mass.value;
   doc["mvkindmp"] = gstate->master_volume.kinetic.damping.value;
@@ -242,6 +248,9 @@ inline void load_settings(RuntimeState *gstate) {
   gstate->b3.value = doc["b3"] | 0.001f;
   gstate->b4.value = doc["b4"] | 0.001f;
   gstate->b5.value = doc["b5"] | 0.001f;
+  gstate->b6.value = doc["b6"] | 0.001f;
+  gstate->b7.value = doc["b7"] | 0.001f;
+  gstate->b8.value = doc["b8"] | 0.001f;
 
   gstate->master_volume.kinetic.mass.value = doc["mvkinmas"] | 0.2f;
   gstate->master_volume.kinetic.damping.value = doc["mvkindmp"] | 0.4f;

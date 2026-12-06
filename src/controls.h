@@ -153,37 +153,7 @@ static inline void update_kinetic_physics(RuntimeState *gstate,
   }
 }
 
-#ifdef POT_SWITCH_PIN
-static inline void handle_pots_as_cc(RuntimeState *gstate, bool just_on) {
-  static const uint8_t pins[4] = {POT_A, POT_B, POT_C, POT_D};
-  static const uint8_t ccs[4] = {MIDI_B1, MIDI_B2, MIDI_B3, MIDI_B4};
-  static const float CATCHUP_CLOSENESS = 1.0f; // in CC units
-  static float smooth[4];
-  static int16_t last[4] = {-1, -1, -1, -1};
-  static int8_t lock_side[4];
-  for (int i = 0; i < NUM_POTS; i++) {
-    const float raw = analogRead(pins[i]) / 1023.0f;
-    if (just_on) {
-      smooth[i] = raw;
-      if (last[i] >= 0)
-        lock_side[i] = (raw * 127.f > last[i]) ? 1 : -1;
-    }
-    smooth[i] += (raw - smooth[i]) * 0.15f;
-    const float scaled = smooth[i] * 127.f;
-    if (lock_side[i]) {
-      if ((scaled - last[i]) * lock_side[i] > CATCHUP_CLOSENESS)
-        continue;
-      lock_side[i] = 0;
-    }
-    if (last[i] < 0 || fabsf(scaled - last[i]) > 0.75f) {
-      last[i] = (int16_t)(scaled + 0.5f);
-      send_midi_cc(ccs[i], (uint8_t)last[i], gstate->midi_ch);
-    }
-  }
-}
-#endif
-
-#define SMOOTH_POT 0.06f
+#define SMOOTH_POT 0.15f // was 0.06f
 
 void handle_control(RuntimeState *gstate) {
   static float smoothT = 0.5f;
@@ -204,24 +174,18 @@ void handle_control(RuntimeState *gstate) {
     return;
 
 #ifdef POT_SWITCH_PIN
-  static bool pots_send_cc = false;
   static uint8_t switch_count = 0;
+  static bool switch_on = false;
   if (digitalRead(POT_SWITCH_PIN) == LOW) {
     switch_count = min<uint8_t>(switch_count + 1, 3);
   } else {
     switch_count = switch_count ? switch_count - 1 : 0;
   }
-  const bool switch_on = pots_send_cc ? switch_count > 0 : switch_count >= 3;
-  if (switch_on != pots_send_cc)
+  const bool now_on = switch_on ? switch_count > 0 : switch_count >= 3;
+  if (now_on != switch_on) {
+    switch_on = now_on;
     send_midi_cc(MIDI_POT_SWITCH, switch_on ? 127 : 0, gstate->midi_ch);
-  if (switch_on) {
-    handle_pots_as_cc(gstate, !pots_send_cc);
-    pots_send_cc = true;
-    return;
-  }
-  if (pots_send_cc) {
-    pots_send_cc = false;
-    lock_mapped_pots(gstate, true);
+    set_pot_layer(gstate, switch_on ? 1 : 0);
   }
 #endif
 
@@ -260,30 +224,6 @@ void handle_control(RuntimeState *gstate) {
     }
   }
 
-  float p1_smooth_pot, p2_smooth_pot, p3_smooth_pot;
-  if (gstate->display_state == ALL_PARAMS_MODE) {
-    switch (gstate->pots_row_state) {
-    case ROW_GENERAL:
-      p1_smooth_pot = p2_smooth_pot = p3_smooth_pot = SMOOTH_POT;
-      break;
-    case ROW_TIMBRE:
-      p1_smooth_pot = p2_smooth_pot = p3_smooth_pot = SMOOTH_POT;
-      break;
-    case ROW_COLOR:
-      p1_smooth_pot = p2_smooth_pot = p3_smooth_pot = SMOOTH_POT;
-      break;
-    case ROW_FILTER:
-      p1_smooth_pot = p2_smooth_pot = p3_smooth_pot = SMOOTH_POT;
-      break;
-    case ROW_ENVELOPE:
-      p1_smooth_pot = p2_smooth_pot = p3_smooth_pot = SMOOTH_POT;
-      break;
-    }
-  } else {
-    p1_smooth_pot = p2_smooth_pot = SMOOTH_POT;
-    p3_smooth_pot = SMOOTH_POT;
-  }
-
   if (gstate->cv_mod1_enabled) {
     // --- Smooth the potentiometer inputs (depth controls) ---
     smoothT += (rT - smoothT) * 0.15f;
@@ -306,18 +246,19 @@ void handle_control(RuntimeState *gstate) {
 
   } else if (gstate->midi_enabled) {
     if (NUM_POTS >= 1)
-      handle_pot_parameter(gstate->A, gstate, rT, p1_smooth_pot);
+      handle_pot_parameter(gstate->A, gstate, rT, SMOOTH_POT);
     if (NUM_POTS >= 2)
-      handle_pot_parameter(gstate->B, gstate, rC, p2_smooth_pot);
+      handle_pot_parameter(gstate->B, gstate, rC, SMOOTH_POT);
   }
 
   if (NUM_POTS >= 3 && gstate->C) {
-    handle_pot_parameter(gstate->C, gstate, srcT, p3_smooth_pot);
+    handle_pot_parameter(gstate->C, gstate, srcT, SMOOTH_POT);
   }
 
-  if (gstate->filter_enabled) {
+  // Pot D, unless the 4th input is a CV
+  if (!gstate->cv_mod1_enabled && !gstate->cv_mod2_enabled) {
 #if NUM_POTS >= 4
-    handle_pot_parameter(gstate->D, gstate, srcC, 0.15f);
+    handle_pot_parameter(gstate->D, gstate, srcC, SMOOTH_POT);
 #endif
   }
 

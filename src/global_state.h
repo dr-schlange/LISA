@@ -6,6 +6,7 @@
 */
 #pragma once
 // clang-format off
+#include <cstddef>
 #include <cstdint>
 #include <pico/stdlib.h>
 #include "constants_config.h"
@@ -37,14 +38,49 @@ enum PotMode {
 
 enum PotsRow {
   ROW_ENGINE_SELECT,
+  ROW_MAIN,
   ROW_GENERAL,
   ROW_TIMBRE,
-  ROW_COLOR,
+  ROW_FM,
   ROW_FILTER,
   ROW_ENVELOPE,
+  ROW_SPREAD,
+  ROW_B1_4,
+  ROW_B5_8,
   ROW_NUM,
   ROW_EDIT_ENGINE, // hidden state edit engine
   ROW_PAGE_SELECT, // hidden state set all parameters page
+};
+
+enum PotParam : uint8_t {
+  PP_NONE,
+  PP_TIMBRE,
+  PP_COLOR,
+  PP_CUTOFF,
+  PP_RESONANCE,
+  PP_TIMBRE_MOD,
+  PP_COLOR_MOD,
+  PP_FM_MOD,
+  PP_VOLUME,
+  PP_ATTACK,
+  PP_RELEASE,
+  PP_DETUNE,
+  PP_PAN,
+  PP_GAIN,
+  PP_FILTER_TYPE,
+  PP_FM_SLEW,
+  PP_B1,
+  PP_B2,
+  PP_B3,
+  PP_B4,
+  PP_B5,
+  PP_B6,
+  PP_B7,
+  PP_B8,
+  PP_SPREAD,
+  PP_SPREAD_MODE,
+  PP_VOICE_MODE,
+  PP_NUM,
 };
 
 enum GlobalSettings {
@@ -171,6 +207,8 @@ struct RuntimeState {
   volatile int engine_idx;
   int last_engine_idx;
   PotsRow pots_row_state;
+  uint8_t pot_layer;
+  PotsRow layer_row[2];
   GlobalSettings glob_settings_state;
   ExtParameter *glob_settings_edit_param;
 
@@ -194,7 +232,7 @@ struct RuntimeState {
   Encoder encoder;
   EncoderStatus encoder_status;
 
-  // Parameters
+  // ExtParameters
   ExtParameter timbre;
   ExtParameter color;
   ExtParameter cutoff;
@@ -205,20 +243,25 @@ struct RuntimeState {
   ExtParameter master_volume;
   ExtParameter env_attack;
   ExtParameter env_release;
-  Parameter filter_type;
-  Parameter gain;
-  Parameter fm_slew;
-  Parameter spread;
-  Parameter spread_mode;
   ExtParameter unison_detune;
   ExtParameter panning;
-
-  // Extra params
+  // Extra params, send CC only
   ExtParameter b1;
   ExtParameter b2;
   ExtParameter b3;
   ExtParameter b4;
   ExtParameter b5;
+  ExtParameter b6;
+  ExtParameter b7;
+  ExtParameter b8;
+
+  // Plain parameters
+  Parameter filter_type;
+  Parameter gain;
+  Parameter fm_slew;
+  Parameter spread;
+  Parameter spread_mode;
+  Parameter voice_mode;
 
   // Mapped pots
   Parameter *A;
@@ -239,24 +282,134 @@ const char *const all_parameters[] = {"tmbr amt",
                                       "mast vol",
                                       "envl atk",
                                       "envl rel",
-                                      "filt. type",
-                                      "gain",
-                                      "fm_slew",
+                                      "unison_detune",
+                                      "panning",
                                       "b1",
                                       "b2",
                                       "b3",
                                       "b4",
                                       "b5",
-                                      "unison_detune",
-                                      "panning"};
+                                      "b6",
+                                      "b7",
+                                      "b8"};
 constexpr uint8_t ALL_PARAMETERS_NUM =
     sizeof(all_parameters) / sizeof(all_parameters[0]);
+
+static_assert(
+    offsetof(RuntimeState, b8) - offsetof(RuntimeState, timbre) ==
+        (ALL_PARAMETERS_NUM - 1) * sizeof(ExtParameter),
+    "ExtParameters must be contiguous, in the same order than all_parameters");
+
+// In the order of PotParam!
+const char *const POT_PARAM_LABELS[PP_NUM] = {
+    "-",   "tmb", "clr", "ctf", "res", "tmd", "cld", "fm",  "vol",
+    "atk", "rel", "dtu", "pan", "gai", "typ", "fsl", "b1",  "b2",
+    "b3",  "b4",  "b5",  "b6",  "b7",  "b8",  "spr", "spm", "vmd"};
+
+const PotParam POTS_ROWS[][4] = {
+    {PP_TIMBRE, PP_COLOR, PP_CUTOFF, PP_RESONANCE},       // ROW_MAIN
+    {PP_VOLUME, PP_GAIN, PP_PAN, PP_SPREAD},              // ROW_GENERAL
+    {PP_TIMBRE, PP_TIMBRE_MOD, PP_COLOR, PP_COLOR_MOD},   // ROW_TIMBRE
+    {PP_FM_MOD, PP_FM_SLEW, PP_DETUNE, PP_VOICE_MODE},    // ROW_FM
+    {PP_CUTOFF, PP_RESONANCE, PP_FILTER_TYPE, PP_SPREAD}, // ROW_FILTER
+    {PP_ATTACK, PP_RELEASE, PP_CUTOFF, PP_RESONANCE},     // ROW_ENVELOPE
+    {PP_SPREAD, PP_CUTOFF, PP_RESONANCE, PP_SPREAD_MODE}, // ROW_SPREAD
+    {PP_B1, PP_B2, PP_B3, PP_B4},                         // ROW_B1_4
+    {PP_B5, PP_B6, PP_B7, PP_B8},                         // ROW_B5_8
+};
+static_assert(sizeof(POTS_ROWS) / sizeof(POTS_ROWS[0]) == ROW_NUM - 1,
+              "POTS_ROWS must have one entry for each row but the engine row");
+
+static inline Parameter *param_by_id(RuntimeState *gstate, PotParam id) {
+  const bool filter = gstate->filter_enabled;
+  switch (id) {
+  case PP_TIMBRE:
+    return (Parameter *)&(gstate->timbre);
+  case PP_COLOR:
+    return (Parameter *)&(gstate->color);
+  case PP_CUTOFF:
+    return filter ? (Parameter *)&(gstate->cutoff) : NULL;
+  case PP_RESONANCE:
+    return filter ? (Parameter *)&(gstate->resonance) : NULL;
+  case PP_TIMBRE_MOD:
+    return (Parameter *)&(gstate->timbre_mod);
+  case PP_COLOR_MOD:
+    return (Parameter *)&(gstate->color_mod);
+  case PP_FM_MOD:
+    return (Parameter *)&(gstate->fm_mod);
+  case PP_VOLUME:
+    return (Parameter *)&(gstate->master_volume);
+  case PP_ATTACK:
+    return (Parameter *)&(gstate->env_attack);
+  case PP_RELEASE:
+    return (Parameter *)&(gstate->env_release);
+  case PP_DETUNE:
+    return (Parameter *)&(gstate->unison_detune);
+  case PP_PAN:
+    return (Parameter *)&(gstate->panning);
+  case PP_GAIN:
+    return &(gstate->gain);
+  case PP_FILTER_TYPE:
+    return filter ? &(gstate->filter_type) : NULL;
+  case PP_FM_SLEW:
+    return &(gstate->fm_slew);
+  case PP_SPREAD:
+    return &(gstate->spread);
+  case PP_SPREAD_MODE:
+    return &(gstate->spread_mode);
+  case PP_VOICE_MODE:
+    return &(gstate->voice_mode);
+  case PP_B1:
+    return (Parameter *)&(gstate->b1);
+  case PP_B2:
+    return (Parameter *)&(gstate->b2);
+  case PP_B3:
+    return (Parameter *)&(gstate->b3);
+  case PP_B4:
+    return (Parameter *)&(gstate->b4);
+  case PP_B5:
+    return (Parameter *)&(gstate->b5);
+  case PP_B6:
+    return (Parameter *)&(gstate->b6);
+  case PP_B7:
+    return (Parameter *)&(gstate->b7);
+  case PP_B8:
+    return (Parameter *)&(gstate->b8);
+  default:
+    return NULL;
+  }
+}
+
+static inline void map_pots(RuntimeState *gstate, Parameter *A, Parameter *B,
+                            Parameter *C, Parameter *D = NULL) {
+  Parameter *slots[4] = {A, B, C, D};
+  Parameter **mapped[4] = {&gstate->A, &gstate->B, &gstate->C, &gstate->D};
+  const uint8_t gpios[4] = {POT_A, POT_B, POT_C, POT_D};
+  for (int i = 0; i < 4; i++) {
+    *mapped[i] = slots[i];
+    if (slots[i]) {
+      slots[i]->gpio = gpios[i];
+      slots[i]->catchup_side = 0;
+    }
+  }
+}
+
+static inline void apply_row_mapping(RuntimeState *gstate, PotsRow row) {
+  if (row == ROW_ENGINE_SELECT || row >= ROW_NUM)
+    return;
+  const PotParam *slots = POTS_ROWS[row - 1];
+  map_pots(gstate, param_by_id(gstate, slots[0]), param_by_id(gstate, slots[1]),
+           param_by_id(gstate, slots[2]), param_by_id(gstate, slots[3]));
+}
 
 static inline void init_global_state(RuntimeState *gstate) {
   gstate->midi_ch = 1;
   gstate->engine_idx = 0;
   gstate->last_engine_idx = -1;
-  gstate->pots_row_state = ROW_GENERAL;
+  gstate->pots_row_state = ROW_MAIN;
+  gstate->pot_layer = 0;
+  gstate->layer_row[0] = ROW_MAIN;
+  gstate->layer_row[1] = ROW_B1_4;
   gstate->glob_settings_state = SETTING_PARAMETER;
   gstate->engine_updated = true;
   gstate->last_param_change = 0;
@@ -289,19 +442,20 @@ static inline void init_global_state(RuntimeState *gstate) {
   gstate->b3 = ExtParameterNew(POT_C, MIDI_B3, 0.01f);
   gstate->b4 = ExtParameterNew(POT_C, MIDI_B4, 0.01f);
   gstate->b5 = ExtParameterNew(POT_C, MIDI_B5, 0.01f);
+  gstate->b6 = ExtParameterNew(POT_C, MIDI_B6, 0.01f);
+  gstate->b7 = ExtParameterNew(POT_C, MIDI_B7, 0.01f);
+  gstate->b8 = ExtParameterNew(POT_C, MIDI_B8, 0.01f);
 
   gstate->filter_type = ParameterNew(POT_A, MIDI_FILTER_TYPE, 0.f);
   gstate->gain = ParameterNew(POT_B, MIDI_GAIN, 0.25f);
   gstate->fm_slew = ParameterNew(POT_C, MIDI_FM_SLEW, 0.05f);
   gstate->spread = ParameterNew(POT_C, MIDI_SPREAD, 0.f);
   gstate->spread_mode = ParameterNew(POT_C, MIDI_SPREAD_MODE, 0.f);
+  gstate->voice_mode = ParameterNew(POT_C, MIDI_VOICE_MODE, 0.f);
   gstate->unison_detune = ExtParameterNew(POT_C, MIDI_UNISON_DETUNE, 0.55f);
   gstate->panning = ExtParameterNew(POT_C, MIDI_PANNING, 0.5f);
 
-  gstate->A = (Parameter *)&(gstate->timbre);
-  gstate->B = (Parameter *)&(gstate->color);
-  gstate->C = (Parameter *)&(gstate->cutoff);
-  gstate->D = (Parameter *)&(gstate->resonance);
+  apply_row_mapping(gstate, gstate->layer_row[0]); // not locked at boot
   gstate->glob_settings_edit_param = NULL;
   gstate->system_ready = false;
 }
@@ -311,89 +465,31 @@ static inline void set_screen_lock(Parameter *param, bool status) {
   param->catchup_side = 0;
 }
 
-static inline void lock_all_parameters(RuntimeState *gstate, bool status) {
-  Parameter *params[] = {(Parameter *)&gstate->timbre,
-                         (Parameter *)&gstate->color,
-                         (Parameter *)&gstate->cutoff,
-                         (Parameter *)&gstate->resonance,
-                         (Parameter *)&gstate->timbre_mod,
-                         (Parameter *)&gstate->color_mod,
-                         (Parameter *)&gstate->fm_mod,
-                         (Parameter *)&gstate->master_volume,
-                         (Parameter *)&gstate->env_attack,
-                         (Parameter *)&gstate->env_release,
-                         (Parameter *)&gstate->b1,
-                         (Parameter *)&gstate->b2,
-                         (Parameter *)&gstate->b3,
-                         (Parameter *)&gstate->b4,
-                         (Parameter *)&gstate->b5,
-                         &gstate->filter_type,
-                         &gstate->gain,
-                         &gstate->fm_slew,
-                         (Parameter *)&gstate->unison_detune};
-  for (Parameter *param : params)
-    set_screen_lock(param, status);
-}
-
 static inline void lock_mapped_pots(RuntimeState *gstate, bool status) {
-  Parameter *mapped[] = {gstate->A, gstate->B, gstate->C};
+  Parameter *mapped[] = {gstate->A, gstate->B, gstate->C, gstate->D};
   for (Parameter *param : mapped)
     if (param)
       set_screen_lock(param, status);
 }
 
 static inline bool mapped_pots_locked(RuntimeState *gstate) {
-  Parameter *first =
-      gstate->A ? gstate->A : (gstate->B ? gstate->B : gstate->C);
-  return first && first->screen_locked;
+  Parameter *mapped[] = {gstate->A, gstate->B, gstate->C, gstate->D};
+  for (Parameter *param : mapped)
+    if (param)
+      return param->screen_locked;
+  return false;
 }
 
-static inline void map_abc_pots(RuntimeState *gstate, Parameter *A,
-                                Parameter *B, Parameter *C) {
-  if (gstate->A = A) {
-    gstate->A->gpio = POT_A;
-    gstate->A->catchup_side = 0;
-  }
-  if (gstate->B = B) {
-    gstate->B->gpio = POT_B;
-    gstate->B->catchup_side = 0;
-  }
-  if (gstate->C = C) {
-    gstate->C->gpio = POT_C;
-    gstate->C->catchup_side = 0;
-  }
-}
-
-static inline void apply_row_mapping(RuntimeState *gstate, PotsRow row) {
-  switch (row) {
-  case ROW_GENERAL:
-    map_abc_pots(gstate, (Parameter *)&(gstate->master_volume),
-                 (Parameter *)&(gstate->unison_detune),
-                 (Parameter *)&(gstate->b1));
-    break;
-  case ROW_TIMBRE:
-    map_abc_pots(gstate, (Parameter *)&(gstate->timbre),
-                 (Parameter *)&(gstate->timbre_mod),
-                 (Parameter *)&(gstate->fm_mod));
-    break;
-  case ROW_COLOR:
-    map_abc_pots(gstate, (Parameter *)&(gstate->color),
-                 (Parameter *)&(gstate->color_mod), (Parameter *)&(gstate->b2));
-    break;
-  case ROW_FILTER:
-    map_abc_pots(
-        gstate, gstate->filter_enabled ? (Parameter *)&(gstate->cutoff) : NULL,
-        gstate->filter_enabled ? (Parameter *)&(gstate->resonance) : NULL,
-        gstate->filter_enabled ? &(gstate->filter_type) : NULL);
-    break;
-  case ROW_ENVELOPE:
-    map_abc_pots(gstate, (Parameter *)&(gstate->env_attack),
-                 (Parameter *)&(gstate->env_release),
-                 (Parameter *)&(gstate->b3));
-    break;
-  default:
-    break;
-  }
+static inline void set_pot_layer(RuntimeState *gstate, uint8_t layer) {
+  gstate->pot_layer = layer;
+  if (gstate->display_state == GLOBAL_SETTINGS)
+    return; // the settings page restores the mapping when it exits
+  apply_row_mapping(gstate, gstate->layer_row[layer]);
+  lock_mapped_pots(gstate, true);
+  if (gstate->display_state == ALL_PARAMS_MODE &&
+      gstate->pots_row_state != ROW_EDIT_ENGINE)
+    gstate->pots_row_state = gstate->layer_row[layer];
+  SCHEDULE_REFRESH(gstate);
 }
 
 static inline void set_parameter_resolution(Parameter *param,
@@ -426,6 +522,10 @@ static inline void set_all_resolution(RuntimeState *gstate,
   set_ext_param_resolution(&(gstate->b3), mode);
   set_ext_param_resolution(&(gstate->b4), mode);
   set_ext_param_resolution(&(gstate->b5), mode);
+  set_ext_param_resolution(&(gstate->b6), mode);
+  set_ext_param_resolution(&(gstate->b7), mode);
+  set_ext_param_resolution(&(gstate->b8), mode);
+  set_ext_param_resolution(&(gstate->unison_detune), mode);
   set_ext_param_resolution(&(gstate->panning), mode);
 }
 
@@ -445,6 +545,9 @@ static inline void set_all_mode(RuntimeState *gstate, PotMode mode) {
   gstate->b3.mode = mode;
   gstate->b4.mode = mode;
   gstate->b5.mode = mode;
+  gstate->b6.mode = mode;
+  gstate->b7.mode = mode;
+  gstate->b8.mode = mode;
   gstate->unison_detune.mode = mode;
   gstate->panning.mode = mode;
 }

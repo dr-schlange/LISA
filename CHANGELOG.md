@@ -22,6 +22,7 @@
 - LISA v0.3.0 needs [Nallely](https://github.com/dr-schlange/nallely-midi) >= 0.7.0 to use the HR protocol and all the features introduced in this version (stereo spread, phase ratio/offset, sluggish mode parameters). Without Nallely, everything stays reachable with regular MIDI.
 - Add config file to quickly setup different combination for LISA
 - Add support for extra switch (currently used to enable b1 to b4), which is also sent as CC
+- Add new way of mapping pots from the parameter menu
 
 ### Fixes
 

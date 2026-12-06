@@ -317,64 +317,52 @@ static inline void draw_param(uint8_t x, uint8_t y, const char *name,
 }
 
 static inline void draw_all_parameters(UIState *uistate, RuntimeState *gstate) {
-  uint8_t row = gstate->pots_row_state;
-  display.clearDisplay();
+  static const uint8_t COLUMN_X[4] = {12, 40, 68, 96};
+  const uint8_t VISIBLE_ROWS = 5;
+  const uint8_t rows = ROW_NUM - 1;
+  const uint8_t cursor = gstate->pots_row_state;
+  const uint8_t shown = (cursor >= 1 && cursor < ROW_NUM)
+                            ? cursor
+                            : gstate->layer_row[gstate->pot_layer];
+  uint8_t top = shown > 3 ? shown - 3 : 0;
+  if (top > rows - VISIBLE_ROWS)
+    top = rows - VISIBLE_ROWS;
 
+  display.clearDisplay();
   display.setTextSize(1);
   display.setTextColor(SCREEN_WHITE);
-
   display.setTextWrap(false);
-  display.setCursor(60, 1);
-  display.print("A");
 
-  display.setCursor(85, 1);
-  display.print("B");
+  if (cursor == ROW_ENGINE_SELECT) {
+    display.setCursor(1, 0);
+    display.print(">");
+  } else if (cursor < ROW_NUM) {
+    display.setCursor(1, (cursor - top) * 11);
+    display.print(">");
+  }
 
-  display.setCursor(109, 1);
-  display.print("C");
-
-  // Pointer
-  display.setCursor(1, row * 11);
-  display.print(">");
-
-  // Engine name
-  display.setCursor(12 + 10, 1);
+  display.setCursor(12, 1);
   display.print(engine_names[gstate->engine_idx]);
+#ifdef POT_SWITCH_PIN
+  display.setCursor(110, 1);
+  display.print(gstate->pot_layer ? "L1" : "L0");
+#endif
 
-  // General
-  display.setCursor(12, 11);
-  display.print("gnrl");
-  draw_param(54, 10, "vol", (Parameter *)&(gstate->master_volume));
-  draw_param(79, 10, "dtu", (Parameter *)&(gstate->unison_detune));
-  draw_param(104, 10, "b1", (Parameter *)&(gstate->b1));
-
-  // timbre
-  display.setCursor(12, 22);
-  display.print("tmbr");
-  draw_param(54, 21, "amt", (Parameter *)&(gstate->timbre));
-  draw_param(79, 21, "mod", (Parameter *)&(gstate->timbre_mod));
-  draw_param(104, 21, "fm", (Parameter *)&(gstate->fm_mod));
-
-  // color
-  display.setCursor(12, 33);
-  display.print("colr");
-  draw_param(54, 32, "amt", (Parameter *)&(gstate->color));
-  draw_param(79, 32, "mod", (Parameter *)&(gstate->color_mod));
-  draw_param(104, 32, "b2", (Parameter *)&(gstate->b2));
-
-  // filter
-  display.setCursor(12, 44);
-  display.print("fltr");
-  draw_param(54, 43, "ctf", (Parameter *)&(gstate->cutoff));
-  draw_param(79, 43, "res", (Parameter *)&(gstate->resonance));
-  draw_param(104, 43, "typ", (Parameter *)&(gstate->filter_type));
-
-  // Envelope
-  display.setCursor(12, 54);
-  display.print("envl");
-  draw_param(54, 54, "atk", (Parameter *)&(gstate->env_attack));
-  draw_param(79, 54, "rel", (Parameter *)&(gstate->env_release));
-  draw_param(104, 54, "b3", (Parameter *)&(gstate->b3));
+  for (uint8_t line = 0; line < VISIBLE_ROWS; line++) {
+    const PotParam *slots = POTS_ROWS[top + line];
+    for (uint8_t pot = 0; pot < NUM_POTS; pot++) {
+      draw_param(COLUMN_X[pot], (line + 1) * 11, POT_PARAM_LABELS[slots[pot]],
+                 param_by_id(gstate, slots[pot]));
+    }
+  }
+  if (top > 0) {
+    display.setCursor(122, 11);
+    display.print("^");
+  }
+  if (top + VISIBLE_ROWS < rows) {
+    display.setCursor(122, 55);
+    display.print("v");
+  }
 
   display.display();
 }
@@ -461,7 +449,7 @@ static inline void draw_global_settings(UIState *uistate,
 }
 
 static inline bool some_parameter_changed(RuntimeState *gstate) {
-  Parameter *p = (Parameter *)&(gstate->timbre);
+  const ExtParameter *p = &(gstate->timbre);
   for (int i = 0; i < ALL_PARAMETERS_NUM; i++) {
     if (p[i].last_value != p[i].value) {
       return true;

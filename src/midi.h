@@ -43,18 +43,31 @@ static inline void send_midi_cc(uint8_t cc, uint8_t value, uint8_t channel) {
 }
 
 static inline void send_all_cc_values(RuntimeState *gstate) {
-  Parameter *p = (Parameter *)&(gstate->timbre);
+  const ExtParameter *ext = &(gstate->timbre);
   for (uint8_t i = 0; i < ALL_PARAMETERS_NUM; i++) {
+    send_midi_cc(ext[i].midi_cc, (uint8_t)(ext[i].value * 127.f),
+                 gstate->midi_ch);
+  }
+  const Parameter *plain[] = {&gstate->filter_type, &gstate->gain,
+                              &gstate->fm_slew,     &gstate->spread,
+                              &gstate->spread_mode, &gstate->voice_mode};
+  for (const Parameter *p : plain) {
     send_midi_cc(p->midi_cc, (uint8_t)(p->value * 127.f), gstate->midi_ch);
-    if (p->extended) {
-      p = (Parameter *)((ExtParameter *)p + 1);
-    } else {
-      p++;
-    }
   }
   send_midi_cc(MIDI_ENGINE_SEL,
                map(gstate->engine_idx, 0, NUM_ENGINES - 1, 0, 127),
                gstate->midi_ch);
+}
+
+static inline void apply_voice_mode(RuntimeState *gstate,
+                                    VoiceAllocator *voices) {
+  static int8_t last_group = -1;
+  const uint8_t group = midi_get_group(
+      (uint8_t)(gstate->voice_mode.value * 127.f), NUM_VOICE_MODE);
+  if (group != last_group) {
+    last_group = group;
+    voices->enqueueSetMode((VoiceMode)group);
+  }
 }
 
 static inline void handle_MIDI(RuntimeState *gstate, VoiceAllocator *voices) {
@@ -188,15 +201,12 @@ static inline void handle_MIDI(RuntimeState *gstate, VoiceAllocator *voices) {
     return;
   }
 
-  // static VoiceMode prev_voice_mode = gstate->voice_mode;
-  VoiceMode mode;
   uint8_t wt_mode;
   if (IS_MIDI_CC(status)) {
     FREEZE_STAGE(FZ_MIDI_CC);
     switch (pitch_or_cc) {
     case MIDI_VOICE_MODE:
-      mode = (VoiceMode)midi_get_group(cc_value, NUM_VOICE_MODE);
-      voices->enqueueSetMode(mode);
+      gstate->voice_mode.value = cc_value / 127.f;
       break;
     case MIDI_GAIN:
       gstate->gain.value = cc_value / 127.f;

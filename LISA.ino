@@ -215,19 +215,18 @@ void handle_menu(RuntimeState *gstate) {
       if (gstate->pots_row_state == ROW_EDIT_ENGINE) {
         gstate->engine_idx =
             (gstate->engine_idx + step + NUM_ENGINES) % NUM_ENGINES;
-        SCHEDULE_REFRESH(gstate);
       } else {
-        int next_row = (int)(((uint8_t)gstate->pots_row_state) - step);
-        if (next_row < 0) {
-          gstate->pots_row_state = (PotsRow)(ROW_NUM - 1);
-        } else {
-          gstate->pots_row_state = (PotsRow)(next_row % ROW_NUM);
+        const int next_row = (int)(((uint8_t)gstate->pots_row_state) - step);
+        gstate->pots_row_state =
+            (PotsRow)(next_row < 0 ? ROW_NUM - 1 : next_row % ROW_NUM);
+        if (gstate->pots_row_state != ROW_ENGINE_SELECT) {
+          gstate->layer_row[gstate->pot_layer] = gstate->pots_row_state;
+          apply_row_mapping(gstate, gstate->pots_row_state);
+          lock_mapped_pots(gstate, true);
         }
-        apply_row_mapping(gstate, gstate->pots_row_state);
-        lock_mapped_pots(gstate, true);
-        SCHEDULE_REFRESH(gstate);
-        break;
       }
+      SCHEDULE_REFRESH(gstate);
+      break;
     case GLOBAL_SETTINGS:
       ExtParameter *main_parameter = gstate->glob_settings_edit_param;
       const PotMode pot_mode = glob_get_pot_mode(gstate);
@@ -275,18 +274,18 @@ void handle_menu(RuntimeState *gstate) {
       }
       if (glob_get_pot_mode(gstate) == POT_KINETIC) {
         if (gstate->glob_settings_edit_param == NULL) {
-          map_abc_pots(gstate, &(gstate->timbre.kinetic.mass),
-                       &(gstate->timbre.kinetic.damping),
-                       &(gstate->timbre.kinetic.stiffness));
+          map_pots(gstate, &(gstate->timbre.kinetic.mass),
+                   &(gstate->timbre.kinetic.damping),
+                   &(gstate->timbre.kinetic.stiffness));
           lock_mapped_pots(gstate, true);
         } else {
-          map_abc_pots(gstate,
-                       &(gstate->glob_settings_edit_param->kinetic.mass),
-                       &(gstate->glob_settings_edit_param->kinetic.damping),
-                       &(gstate->glob_settings_edit_param->kinetic.stiffness));
+          map_pots(gstate, &(gstate->glob_settings_edit_param->kinetic.mass),
+                   &(gstate->glob_settings_edit_param->kinetic.damping),
+                   &(gstate->glob_settings_edit_param->kinetic.stiffness));
           lock_mapped_pots(gstate, true);
         }
       }
+      SCHEDULE_REFRESH(gstate);
       break;
     }
   }
@@ -304,15 +303,14 @@ void handle_menu(RuntimeState *gstate) {
       gstate->display_state = GLOBAL_SETTINGS;
       if (glob_get_pot_mode(gstate) == POT_KINETIC) {
         if (gstate->glob_settings_edit_param == NULL) {
-          map_abc_pots(gstate, &(gstate->timbre.kinetic.mass),
-                       &(gstate->timbre.kinetic.damping),
-                       &(gstate->timbre.kinetic.stiffness));
+          map_pots(gstate, &(gstate->timbre.kinetic.mass),
+                   &(gstate->timbre.kinetic.damping),
+                   &(gstate->timbre.kinetic.stiffness));
           lock_mapped_pots(gstate, true);
         } else {
-          map_abc_pots(gstate,
-                       &(gstate->glob_settings_edit_param->kinetic.mass),
-                       &(gstate->glob_settings_edit_param->kinetic.damping),
-                       &(gstate->glob_settings_edit_param->kinetic.stiffness));
+          map_pots(gstate, &(gstate->glob_settings_edit_param->kinetic.mass),
+                   &(gstate->glob_settings_edit_param->kinetic.damping),
+                   &(gstate->glob_settings_edit_param->kinetic.stiffness));
           lock_mapped_pots(gstate, true);
         }
       }
@@ -321,18 +319,12 @@ void handle_menu(RuntimeState *gstate) {
     case GLOBAL_SETTINGS:
       gstate->display_state = ENGINE_SETTINGS_CONFIG;
       gstate->glob_settings_state = SETTING_PARAMETER;
-      lock_all_parameters(gstate, glob_get_res_mode(gstate) == RES_CATCHUP);
-      map_abc_pots(
-          gstate, (Parameter *)&(gstate->timbre), (Parameter *)&(gstate->color),
-          gstate->filter_enabled ? (Parameter *)&(gstate->cutoff) : NULL);
+      apply_row_mapping(gstate, gstate->layer_row[gstate->pot_layer]);
+      lock_mapped_pots(gstate, true);
       SCHEDULE_REFRESH(gstate);
       break;
     case ALL_PARAMS_MODE:
-      gstate->display_state = OSCILLOSCOPE_MODE;
-      lock_all_parameters(gstate, glob_get_res_mode(gstate) == RES_CATCHUP);
-      map_abc_pots(
-          gstate, (Parameter *)&(gstate->timbre), (Parameter *)&(gstate->color),
-          gstate->filter_enabled ? (Parameter *)&(gstate->cutoff) : NULL);
+      gstate->display_state = OSCILLOSCOPE_MODE; // the mapping stays
       SCHEDULE_REFRESH(gstate);
       break;
     }
@@ -355,9 +347,7 @@ void handle_menu(RuntimeState *gstate) {
 
     case OSCILLOSCOPE_MODE:
       gstate->display_state = ALL_PARAMS_MODE;
-      gstate->pots_row_state = ROW_GENERAL;
-      lock_all_parameters(gstate, true);
-      apply_row_mapping(gstate, ROW_GENERAL);
+      gstate->pots_row_state = gstate->layer_row[gstate->pot_layer];
       SCHEDULE_REFRESH(gstate);
       break;
 
@@ -386,6 +376,7 @@ void handle_menu(RuntimeState *gstate) {
             (GlobalSettings)(((uint8_t)gstate->glob_settings_state) +
                              (SETTING_NUM + 1));
       }
+      SCHEDULE_REFRESH(gstate);
       break;
     }
   }
@@ -467,6 +458,7 @@ void setup() {
   setup_display();
 #endif
   load_settings(&runtime_state);
+  apply_row_mapping(&runtime_state, runtime_state.layer_row[0]);
 #if DEBUG_FREEZE
   report_freeze();
   FREEZE_START();
@@ -492,6 +484,7 @@ void loop() {
   handle_menu(&runtime_state);
   FREEZE_STAGE(FZ_MIDI);
   handle_MIDI(&runtime_state, &voices);
+  apply_voice_mode(&runtime_state, &voices);
   handle_HR(&runtime_state, &voices);
   if (WavetableStreamingOscillator::isLiveMode()) {
     WavetableStreamingOscillator::flushRenderBuffers();
