@@ -435,7 +435,11 @@ static inline void setup_serial() {
 static inline void setup_USB() {
   TinyUSBDevice.setManufacturerDescriptor("dr-schlange");
   TinyUSBDevice.setProductDescriptor("LISA Synth");
+#if PICO_RP2350
+  TinyUSBDevice.setSerialDescriptor("NLYHW_01");
+#else
   TinyUSBDevice.setSerialDescriptor("NLYHW_00");
+#endif
 }
 
 static inline void setup_pins() {
