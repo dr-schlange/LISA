@@ -21,7 +21,7 @@
 - Add stereo spread and different placement mode for voices.
 - LISA v0.3.0 needs [Nallely](https://github.com/dr-schlange/nallely-midi) >= 0.7.0 to use the HR protocol and all the features introduced in this version (stereo spread, phase ratio/offset, sluggish mode parameters). Without Nallely, everything stays reachable with regular MIDI.
 - Add config file to quickly setup different combination for LISA
-- Add support for extra switch (currently used to enable b5 to b8)
+- Add support for extra switch (currently used to enable b1 to b4), which is also sent as CC
 
 ### Fixes
 

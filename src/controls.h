@@ -174,16 +174,24 @@ static inline void update_kinetic_physics(RuntimeState *gstate,
 static inline void handle_pots_as_cc(RuntimeState *gstate, bool just_on) {
   static const uint8_t pins[4] = {POT_A, POT_B, POT_C, POT_D};
   static const uint8_t ccs[4] = {MIDI_B1, MIDI_B2, MIDI_B3, MIDI_B4};
+  static const float CATCHUP_CLOSENESS = 1.0f; // in CC units
   static float smooth[4];
-  static int16_t last[4];
+  static int16_t last[4] = {-1, -1, -1, -1};
+  static int8_t lock_side[4];
   for (int i = 0; i < NUM_POTS; i++) {
     const float raw = analogRead(pins[i]) / 1023.0f;
     if (just_on) {
       smooth[i] = raw;
-      last[i] = -1;
+      if (last[i] >= 0)
+        lock_side[i] = (raw * 127.f > last[i]) ? 1 : -1;
     }
     smooth[i] += (raw - smooth[i]) * 0.15f;
     const float scaled = smooth[i] * 127.f;
+    if (lock_side[i]) {
+      if ((scaled - last[i]) * lock_side[i] > CATCHUP_CLOSENESS)
+        continue;
+      lock_side[i] = 0;
+    }
     if (last[i] < 0 || fabsf(scaled - last[i]) > 0.75f) {
       last[i] = (int16_t)(scaled + 0.5f);
       send_midi_cc(ccs[i], (uint8_t)last[i], gstate->midi_ch);
@@ -221,6 +229,8 @@ void handle_control(RuntimeState *gstate) {
     switch_count = switch_count ? switch_count - 1 : 0;
   }
   const bool switch_on = pots_send_cc ? switch_count > 0 : switch_count >= 3;
+  if (switch_on != pots_send_cc)
+    send_midi_cc(MIDI_POT_SWITCH, switch_on ? 127 : 0, gstate->midi_ch);
   if (switch_on) {
     handle_pots_as_cc(gstate, !pots_send_cc);
     pots_send_cc = true;

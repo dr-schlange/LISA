@@ -91,6 +91,7 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #define MIDI_COLOR_MOD 17
 #define MIDI_FM_SLEW 18
 #define MIDI_SPREAD_MODE 19
+#define MIDI_POT_SWITCH 20
 #define MIDI_SUSTAIN 64
 #define MIDI_RESONANCE 71
 #define MIDI_CUTOFF 74
@@ -173,8 +174,10 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #define POT_COLOR_MOD A3  // GPIO29
 #define POT_RESONANCE A3  // GPIO29
 #ifndef NUM_POTS
-#if defined(ARDUINO_RASPBERRY_PI_PICO) || defined(ARDUINO_RASPBERRY_PI_PICO_W) ||  \
-    defined(ARDUINO_RASPBERRY_PI_PICO_2) || defined(ARDUINO_RASPBERRY_PI_PICO_2W)
+#if defined(ARDUINO_RASPBERRY_PI_PICO) ||                                      \
+    defined(ARDUINO_RASPBERRY_PI_PICO_W) ||                                    \
+    defined(ARDUINO_RASPBERRY_PI_PICO_2) ||                                    \
+    defined(ARDUINO_RASPBERRY_PI_PICO_2W)
 #define NUM_POTS 3
 #else
 #define NUM_POTS 4

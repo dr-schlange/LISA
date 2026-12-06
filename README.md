@@ -490,6 +490,7 @@ LISA responds to the following Control Change (CC) messages on the selected MIDI
 | **17**                        | Color Modulation Amount                                           |
 | **18**                        | FM slew                                                           |
 | **19**                        | Spread mode (0: voice index, 32: note, 64: random, 96: ping-pong) |
+| **20**                        | Pot switch state (send CC only, 127 on, 0 off)                    |
 | **64**                        | Sustain (Hold notes)                                              |
 | **71**                        | Filter Resonance                                                  |
 | **74**                        | Filter Cutoff                                                     |
@@ -541,7 +542,7 @@ LISA responds to the following Control Change (CC) messages on the selected MIDI
 CC#100-104 are sent by the button B or C depending on the row you are located in the **ALL PARAMETERS** mode.
 They are sent CCs that are here mainly to provide extra actions to LISA used as a MIDI controller in general, and can achieve internal rewiring if used with Nallely.
 
-A switch between a GPIO and GND (`POT_SWITCH` in a config, GPIO7 in `rp2350-full`; without it there is no switch) changes what the pots do. Open (default): the pots drive LISA's parameters as usual. Closed: the pots A, B, C and D only send CC#100 (b1), CC#101 (b2), CC#102 (b3) and CC#103 (b4), and LISA's own parameters stay untouched, so you decide in Nallely where each pot goes. Only the pots that exist (`POTS`) send. When the switch is opened again, the pots catch up with the parameters before they take over (no jump, the pot has to come back to the previous value it had to continue the change).
+A switch between a GPIO and GND (`POT_SWITCH` in a config, GPIO7 in `rp2350-full`; without it there is no switch) changes what the pots do. Open (default): the pots drive LISA's parameters as usual. Closed: the pots A, B, C and D only send CC#100 (b1), CC#101 (b2), CC#102 (b3) and CC#103 (b4), and LISA's own parameters stay untouched, so you decide in Nallely where each pot goes. The switch state itself is sent on CC#20 (127 on, 0 off) each time it changes, so you can map it in Nallely. Only the pots that exist (`POTS`) send. The first time, the pots send their position right away. Afterwards, each pot sends nothing when the switch is closed until it reaches (or crosses) the value it sent last, so the sound doesn't jump. When the switch is opened again, the pots catch up with the parameters before they take over (no jump, the pot has to come back to the previous value it had to continue the change).
 
 In Nallely, you can remap each parameter `b1` to `b5` to any port of Nallely session, and you can reroute them also on other LISA's parameters (you can map `b1` on the `cutoff` for example, or the wavetables phase ratio, etc).
 
