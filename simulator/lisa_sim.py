@@ -500,7 +500,7 @@ class LisaSim(BaseLisa):
             callback=self.audio_out,
             # device="WH-1000XM3",
             # device=17,
-            device="casque-112",
+            # device="casque-112",
             # device="Focusrite Scarlett 6i6 Pro",
         )
         self.wavetables = [Wavetable(), Wavetable(), Wavetable(), Wavetable()]
