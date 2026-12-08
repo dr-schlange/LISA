@@ -3,6 +3,7 @@
 # will check later the code and rewrite, but need a cheap sim right now
 #
 import math
+import os
 import threading
 
 import nallely
@@ -18,6 +19,10 @@ print("Default output:", sd.default.device)
 def interpolate(table, idx, phase):
     return table[idx] * (1 - phase) + table[idx + 1] * phase
 
+
+RENDER_BLOCK = 256
+OUT_BLOCKSIZE = int(os.environ.get("LISA_SIM_BLOCKSIZE", "1024"))
+assert OUT_BLOCKSIZE % RENDER_BLOCK == 0
 
 MAX_SNAPSHOTS = 16
 LAP_TO_COMPLETE = 2
@@ -291,7 +296,9 @@ class Voice:
         phase_inc = pitch / sr * 256.0
         waves, weights, levels, ratios, offsets = weighted_waves
         steps = np.arange(frames) * phase_inc
-        phases = (self.phases[:, None] + ratios[:, None] * steps + offsets[:, None]) % 256
+        phases = (
+            self.phases[:, None] + ratios[:, None] * steps + offsets[:, None]
+        ) % 256
         idx = phases.astype(np.int32)
         frac = phases - idx
         self.phases = (self.phases + frames * phase_inc * ratios) % 256
@@ -496,7 +503,8 @@ class LisaSim(BaseLisa):
             samplerate=self.sr,
             channels=2,
             dtype="int16",
-            blocksize=256,
+            blocksize=OUT_BLOCKSIZE,
+            latency="high",
             callback=self.audio_out,
             # device="WH-1000XM3",
             # device=17,
@@ -543,6 +551,13 @@ class LisaSim(BaseLisa):
         self.out_stream.start()
 
     def audio_out(self, outdata, frames, time, status):
+        if status:
+            print(status)
+        for start in range(0, frames, RENDER_BLOCK):
+            self.render_block(outdata[start : start + RENDER_BLOCK])
+
+    def render_block(self, outdata):
+        frames = len(outdata)
         mix_l, mix_r = self._mix_buf, self._mix_buf_r
         mix_l.fill(0)
         mix_r.fill(0)
@@ -564,7 +579,13 @@ class LisaSim(BaseLisa):
                 continue
 
             samples = voice.render(
-                (wavetables, weights, levels, self.ratios, self.table_offsets + self.global_offset),
+                (
+                    wavetables,
+                    weights,
+                    levels,
+                    self.ratios,
+                    self.table_offsets + self.global_offset,
+                ),
                 frames,
                 sr,
                 attack,
