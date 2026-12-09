@@ -206,7 +206,8 @@ public:
       const int32_t amp = MUL_Q15(MUL_Q15(env, vel_smoothed_), p.block_gain);
 
       const int32_t dry_sample = buffer_[i];
-      const int32_t wet_sample = filter_.Process(dry_sample);
+      const int32_t wet_sample =
+          constrain(filter_.Process(dry_sample), -Q15_ONE, Q15_ONE);
       const int32_t filtered =
           MUL_Q15(dry_sample, p.dry_scale) + MUL_Q15(wet_sample, p.wet_scale);
 
