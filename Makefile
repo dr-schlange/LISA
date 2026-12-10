@@ -15,7 +15,8 @@ BOOT_DRIVE = RPI-RP2
 
 else ifeq ($(BOARD),rp2350)
 # rp2350 board, the clone has GPIO29 free
-FQBN_FLAG = --fqbn rp2040:rp2040:rpipico2:flash=4194304_65536,freq=150,opt=Optimize3,dbgport=Serial,usbstack=tinyusb
+FREQ ?= 240
+FQBN_FLAG = --fqbn rp2040:rp2040:rpipico2:flash=4194304_65536,freq=$(FREQ),opt=Optimize3,dbgport=Serial,usbstack=tinyusb
 BOARD_ID = rpipico2
 BOOT_DRIVE = RP2350
 POTS ?= 4
@@ -31,7 +32,7 @@ CONFIG_FLAGS = $(if $(VOICES),-DMAX_VOICES=$(VOICES)) \
 	$(if $(POT_SWITCH),-DPOT_SWITCH_PIN=$(POT_SWITCH))
 
 UF2 = $(BUILD_DIR)/rp2040.rp2040.$(BOARD_ID)/LISA.ino.uf2
-IMAGE = $(BUILD_DIR)/LISA-$(or $(CONFIG),$(BOARD)).uf2
+IMAGE = $(BUILD_DIR)/LISA-$(or $(CONFIG),$(BOARD))$(if $(filter-out 150,$(FREQ)),-$(FREQ)MHz).uf2
 FLAGS_FILE = $(BUILD_DIR)/flags-$(BOARD).txt
 
 .PHONY: all clean upload test FORCE
@@ -45,7 +46,7 @@ $(IMAGE): $(UF2)
 
 $(FLAGS_FILE): FORCE
 	@mkdir -p $(BUILD_DIR)
-	@echo '$(CONFIG_FLAGS)' | cmp -s - $@ || echo '$(CONFIG_FLAGS)' > $@
+	@echo '$(FQBN_FLAG) $(CONFIG_FLAGS)' | cmp -s - $@ || echo '$(FQBN_FLAG) $(CONFIG_FLAGS)' > $@
 
 $(UF2): $(SOURCES) $(FLAGS_FILE)
 	arduino-cli compile $(FQBN_FLAG) --export-binaries --build-property "build.extra_flags=-include \"$(CURDIR)/src/usb_audio.h\" $(CONFIG_FLAGS)"

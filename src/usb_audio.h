@@ -27,8 +27,15 @@
 #define CFG_TUD_AUDIO_ENABLE_EP_IN 1
 
 // Full speed: 1 ms frames, 44.1 samples per frame so 45 + 1 spare
+// Same formula as TUD_AUDIO_EP_SIZE, spelled out because its arguments differ
+// between the TinyUSB of the library (4) and of the core (3).
 #define CFG_TUD_AUDIO_EP_SZ_IN                                                 \
-  TUD_AUDIO_EP_SIZE(0, USB_AUDIO_RATE, USB_AUDIO_BYTES, USB_AUDIO_CHANNELS)
+  ((((USB_AUDIO_RATE + 999) / 1000) + 1) * USB_AUDIO_BYTES * USB_AUDIO_CHANNELS)
+// Only read by the TinyUSB headers of the core, so they compile with
+// CFG_TUD_AUDIO on. The library driver uses its own values.
+#define CFG_TUD_AUDIO_FUNC_1_DESC_LEN 118
+#define CFG_TUD_AUDIO_FUNC_1_N_AS_INT 1
+#define CFG_TUD_AUDIO_FUNC_1_CTRL_BUF_SZ 64
 #define CFG_TUD_AUDIO_FUNC_1_EP_IN_SZ_MAX CFG_TUD_AUDIO_EP_SZ_IN
 // 8 packets (~8 ms). TinyUSB keeps the FIFO half full, core 1 writes in bursts.
 #define CFG_TUD_AUDIO_FUNC_1_EP_IN_SW_BUF_SZ (8 * CFG_TUD_AUDIO_EP_SZ_IN)
