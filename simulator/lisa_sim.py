@@ -11,6 +11,11 @@ import numpy as np
 import sounddevice as sd
 from nallely.lisa.lisa_pico import Lisa as BaseLisa
 
+try:
+    from scipy.signal import lfilter
+except ImportError:  # the filter falls back to a Python loop
+    lfilter = None
+
 # Display information to check for the soundcard to select later
 print(sd.query_devices())
 print("Default output:", sd.default.device)
@@ -20,9 +25,9 @@ def interpolate(table, idx, phase):
     return table[idx] * (1 - phase) + table[idx + 1] * phase
 
 
-RENDER_BLOCK = 256
+RENDER_BLOCK = int(os.environ.get("LISA_SIM_RENDER_BLOCK", "1024"))
 OUT_BLOCKSIZE = int(os.environ.get("LISA_SIM_BLOCKSIZE", "1024"))
-assert OUT_BLOCKSIZE % RENDER_BLOCK == 0
+assert RENDER_BLOCK % 32 == 0 and OUT_BLOCKSIZE % RENDER_BLOCK == 0
 
 MAX_SNAPSHOTS = 16
 LAP_TO_COMPLETE = 2
@@ -32,9 +37,10 @@ U32 = 0xFFFFFFFF
 
 
 def per_sim_block(coef):
-    return 1 - (1 - coef) ** (256 // 32)
+    return 1 - (1 - coef) ** (RENDER_BLOCK // 32)
 
 
+SVF_SMOOTH = 1 - (1 - 0.05) ** (RENDER_BLOCK / 256)  # 0.05 was tuned per 256 frames
 SPREAD_SLEW = per_sim_block(0.05)
 GAIN_SLEW = per_sim_block(0.1)
 PAN_SLEW = per_sim_block(1 / 16)
@@ -453,50 +459,82 @@ class SVF:
         self.cutoff_current = 0.95
         self.resonance = 0.5
         self.resonance_current = 0.5
-        self._mix_buf = np.zeros(256, dtype=np.float32)
+        self._mix_buf = np.zeros(RENDER_BLOCK, dtype=np.float32)
 
     def render(self, samples, mode="lowpass"):
         if not np.isfinite(self.lp) or not np.isfinite(self.bp):
             self.lp = 0.0
             self.bp = 0.0
         # appy smoothing to avoid plops
-        self.resonance_current += 0.05 * (self.resonance - self.resonance_current)
-        self.cutoff_current += 0.05 * (self.cutoff - self.cutoff_current)
+        self.resonance_current += SVF_SMOOTH * (self.resonance - self.resonance_current)
+        self.cutoff_current += SVF_SMOOTH * (self.cutoff - self.cutoff_current)
         f = 2.0 * np.sin(np.pi * np.clip(self.cutoff_current, 0.0, 0.95) / 2.0)
         q = max(0.01, 1.0 - self.resonance_current)
         f = min(f, 0.95 * 2 / (1 + q))
 
-        lp, bp = self.lp, self.bp
-        lows, highs, bands = [], [], []
-        for sample in samples.tolist():
-            lp = lp + f * bp
-            hp = sample - lp - q * bp
-            bp = f * hp + bp
-            lp = lp if -1e6 < lp < 1e6 else max(-1e6, min(lp, 1e6))
-            bp = bp if -1e6 < bp < 1e6 else max(-1e6, min(bp, 1e6))
-            lows.append(lp)
-            highs.append(hp)
-            bands.append(bp)
-        self.lp, self.bp = lp, bp
+        samples = samples.astype(np.float64)
+        if lfilter is not None and f > 1e-4:
+            res, lp, bp = self._render_lfilter(samples, f, q, mode)
+        else:
+            res, lp, bp = self._render_loop(samples, f, q, mode)
+        self.lp = max(-1e6, min(float(lp), 1e6))
+        self.bp = max(-1e6, min(float(bp), 1e6))
         out = self._mix_buf
-        out[: len(lows)] = (
-            lows if mode == "lowpass" else highs if mode == "highpass" else bands
-        )
+        out[: len(res)] = res
+        np.nan_to_num(out, copy=False, posinf=1e6, neginf=-1e6)
         return out
 
+    def _render_lfilter(self, samples, f, q, mode):
+        # Within a block f and q are constant, so the update
+        #   lp' = lp + f*bp ;  bp' = bp + f*(s - lp' - q*bp)
+        # is a linear filter. With c = 1 - f*f - f*q and det = c + f*f, the new
+        # lp follows 1 - (1 + c) z^-1 + det z^-2 with numerator f*f z^-1.
+        c = 1.0 - f * f - f * q
+        det = c + f * f
+        lp, bp = self.lp, self.bp
+        # in lfilter's transposed form the state is [lp + f*bp, -det*lp]
+        lows, _ = lfilter(
+            (0.0, f * f, 0.0),
+            (1.0, -(1.0 + c), det),
+            samples,
+            zi=(lp + f * bp, -det * lp),
+        )
+        # the band state is the step of lp: lp' = lp + f*bp, so no second filter
+        prev = np.concatenate(((lp,), lows[:-1]))
+        bands_old = (lows - prev) / f
+        bp_last = bands_old[-1] + f * (samples[-1] - lows[-1] - q * bands_old[-1])
+        if mode == "lowpass":
+            res = lows
+        elif mode == "highpass":
+            res = samples - lows - q * bands_old
+        else:
+            res = np.concatenate((bands_old[1:], (bp_last,)))
+        return res, lows[-1], bp_last
 
-class ExpSection(nallely.Module):
-    # panning = nallely.ModuleParameter(14, init_value=0, description="Panning")
-    ...
+    def _render_loop(self, samples, f, q, mode):
+        lp, bp = self.lp, self.bp
+        res = []
+        push = res.append
+        if mode == "lowpass":
+            for sample in samples.tolist():
+                lp += f * bp
+                bp += f * (sample - lp - q * bp)
+                push(lp)
+        elif mode == "highpass":
+            for sample in samples.tolist():
+                lp += f * bp
+                hp = sample - lp - q * bp
+                bp += f * hp
+                push(hp)
+        else:
+            for sample in samples.tolist():
+                lp += f * bp
+                bp += f * (sample - lp - q * bp)
+                push(bp)
+        return res, lp, bp
 
 
 class LisaSim(BaseLisa):
-    exp: ExpSection  # type: ignore
-
-    @property
-    def exp(self) -> ExpSection:
-        return self.modules.exp
-
     def __init__(self, *args, **kwargs):
         self.sr = 48000
         self.out_stream = sd.OutputStream(
@@ -530,14 +568,14 @@ class LisaSim(BaseLisa):
         self.pan_target = 0.5
         self.pan_slew = 0.5
         self.pan_gains = (SINE[64 - 31], SINE[31])
-        self._ramp = np.arange(1, 257) / 256
+        self._ramp = np.arange(1, RENDER_BLOCK + 1) / RENDER_BLOCK
         self.spread_target = 0.0
         self.spread_slew = 0.0
         self.gains_l = [1.0] * len(self.voices_pool)
         self.gains_r = [1.0] * len(self.voices_pool)
         self.wt_floats = [np.zeros(257, dtype=np.float32) for _ in range(4)]
-        self._mix_buf = np.zeros(256, dtype=np.float32)
-        self._mix_buf_r = np.zeros(256, dtype=np.float32)
+        self._mix_buf = np.zeros(RENDER_BLOCK, dtype=np.float32)
+        self._mix_buf_r = np.zeros(RENDER_BLOCK, dtype=np.float32)
 
         kwargs["autoconnect"] = False
         kwargs["device_name"] = "Lisa"
