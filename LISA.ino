@@ -215,7 +215,7 @@ void handle_menu(RuntimeState *gstate) {
       if (gstate->pots_row_state == ROW_EDIT_ENGINE) {
         gstate->engine_idx =
             (gstate->engine_idx + step + NUM_ENGINES) % NUM_ENGINES;
-      } else {
+      } else if (gstate->pots_row_state != ROW_EDIT_CUSTOM) {
         const int next_row = (int)(((uint8_t)gstate->pots_row_state) - step);
         gstate->pots_row_state =
             (PotsRow)(next_row < 0 ? ROW_NUM - 1 : next_row % ROW_NUM);
@@ -358,6 +358,15 @@ void handle_menu(RuntimeState *gstate) {
         break;
       case ROW_EDIT_ENGINE:
         gstate->pots_row_state = ROW_ENGINE_SELECT;
+        break;
+      case ROW_CUSTOM:
+        gstate->pots_row_state = ROW_EDIT_CUSTOM;
+        map_pots(gstate, NULL, NULL, NULL);
+        break;
+      case ROW_EDIT_CUSTOM:
+        gstate->pots_row_state = ROW_CUSTOM;
+        apply_row_mapping(gstate, ROW_CUSTOM);
+        lock_mapped_pots(gstate, true);
         break;
       default:
         lock_mapped_pots(gstate, !mapped_pots_locked(gstate));

@@ -189,6 +189,29 @@ void handle_control(RuntimeState *gstate) {
   }
 #endif
 
+  static bool editing_custom = false;
+  static bool moved[4];
+  static float anchor[4];
+  if (gstate->display_state == ALL_PARAMS_MODE &&
+      gstate->pots_row_state == ROW_EDIT_CUSTOM) {
+    const uint8_t gpios[4] = {POT_A, POT_B, POT_C, POT_D};
+    for (int i = 0; i < NUM_POTS; i++) {
+      const float raw = analogRead(gpios[i]) / 1023.0f;
+      if (!editing_custom) {
+        anchor[i] = raw;
+        moved[i] = false;
+      } else if (moved[i] || fabsf(raw - anchor[i]) > 0.03f) {
+        moved[i] = true;
+        gstate->custom_row[gstate->pot_layer][i] =
+            (PotParam)min((int)(raw * (int)PP_NUM), (int)PP_NUM - 1);
+        SCHEDULE_REFRESH(gstate);
+      }
+    }
+    editing_custom = true;
+    return;
+  }
+  editing_custom = false;
+
   float rT = analogRead(POT_TIMBRE) / 1023.0f;
   float rC = analogRead(POT_COLOR) / 1023.0f;
   float srcT = analogRead(POT_TIMBRE_MOD) / 1023.0f;

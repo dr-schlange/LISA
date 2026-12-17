@@ -272,12 +272,16 @@ There is 2 additional screens which are accessible with a single or double press
 
 1. **ALL PARAMETERS** display (single press from the **OSCILLOSCOPE** display): that brings you to a page with all the parameter of the synth and a quick access to modify them.
    1. Rotate the encoder to select a row. A row lists up to 4 parameters, one for each pot (A, B, C, D, only the pots that exist are drawn, `-` is a pot with nothing), and the list scrolls when there are more rows than the screen can show. The row is mapped on the pots right away, for the current layer (see the pot switch below).
-      The rows are: main (timbre, color, cutoff, resonance), general (volume, gain, pan, detune), timbre, color, filter, envelope, voices (voice mode, spread, spread mode), `b1` to `b4` and `b5` to `b8`. Voice mode and spread mode are stepped (3 modes for the voices), and the pots do not send their CC to Nallely, only MIDI input and the pots drive them.
+      The rows are: main (timbre, color, cutoff, resonance), general (volume, gain, pan, detune), timbre, color, filter, envelope, voices (voice mode, spread, spread mode), `b1` to `b4`, `b5` to `b8` and a custom row (last in the list, marked with a dot on the right). Voice mode and spread mode are stepped (3 modes for the voices), and the pots do not send their CC to Nallely, only MIDI input and the pots drive them.
    2. The levels stay put until you move the related pot close to the parameter recorded value (`catchup`, see \*). Click the encoder to take over now, or to lock the pots again.
    3. Rotate the pots to set the desired parameter levels.
    4. Rotate the encoder again to pass to another row. The mapping stays when you leave the menu, and the menu opens on the row that is mapped.
-   5. Double press the encoder to come back to the **OSCILLOSCOPE** display.
-   6. [**ENGINE SELECT**] When on the name of the synth engine
+   5. [**CUSTOM ROW**] The custom row has its own slots for each layer, all empty (`-`) at first, and you choose which parameter each pot controls:
+      1. Press the encoder on the custom row to pass in edition (a `*` replaces the `>`). The pots are unmapped, so no parameter moves.
+      1. Move a pot to pick the parameter of its slot, any parameter of the other rows or `-` for nothing. A pot only starts picking once it has moved, so the slots you do not touch keep their parameter.
+      1. Press the encoder again to map the row on the pots. The choices are saved with the settings. While in the custom row, the encoder click does not toggle the pots lock.
+   6. Double press the encoder to come back to the **OSCILLOSCOPE** display.
+   7. [**ENGINE SELECT**] When on the name of the synth engine
       1. Press the encoder to pass in engine select mode.
       1. Rotate the encoder to select your engine.
       1. Press the encoder again to go back to the row selection.
@@ -508,10 +512,10 @@ LISA responds to the following Control Change (CC) messages on the selected MIDI
 | **97**                        | Wavetable 2 mix level (\*\*)                                      |
 | **98**                        | Wavetable 3 mix level (\*\*)                                      |
 | **99**                        | Wavetable 4 mix level (\*\*)                                      |
-| **100**                       | b1 (send CC only)                                                        |
-| **101**                       | b2 (send CC only)                                                        |
-| **102**                       | b3 (send CC only)                                                        |
-| **103**                       | b4 (send CC only)                                                        |
+| **100**                       | b1 (send CC only)                                                 |
+| **101**                       | b2 (send CC only)                                                 |
+| **102**                       | b3 (send CC only)                                                 |
+| **103**                       | b4 (send CC only)                                                 |
 | **104**                       | b5 (send CC only)                                                 |
 | **105**                       | Automatic sluggish factor (\*\*\*)                                |
 | **106**                       | Sluggish factor (\*\*\*)                                          |
@@ -546,7 +550,11 @@ LISA responds to the following Control Change (CC) messages on the selected MIDI
 CC#100-104 and CC#21-23 are sent by the pots when a row of the **ALL PARAMETERS** mode maps them on `b1` to `b8`.
 They are sent CCs that are here mainly to provide extra actions to LISA used as a MIDI controller in general, and can achieve internal rewiring if used with Nallely.
 
-A switch between a GPIO and GND (`POT_SWITCH` in a config, GPIO7 in `rp2350-full`; without it there is no switch) picks the layer of the pot mapping: layer 0 with the switch open (default row: timbre, color, cutoff, resonance), layer 1 with the switch closed (default row: `b1` to `b4`, so LISA's own parameters stay untouched and you decide in Nallely where each pot goes). Each layer keeps its own row: in the **ALL PARAMETERS** menu, the row you select is assigned to the current layer, and flipping the switch jumps to the row of the other layer and maps it. The pots catch up with the parameters of the new mapping before they take over (no jump, the pot has to reach or cross the recorded value). The layers are not saved yet, they come back to the defaults at boot. The switch state itself is sent on CC#20 (127 on, 0 off) each time it changes, so you can map it in Nallely. The screen shows `L0` or `L1`.
+A switch between a GPIO and GND (`POT_SWITCH` in a config, GPIO7 in `rp2350-full`, but you can also add it on a rp2040 and map it to any GPIO. Without it there is no switch) picks the layer of the pot mapping: layer 0 with the switch open (default row: timbre, color, cutoff, resonance), layer 1 with the switch closed (default row: `b1` to `b4`, so LISA's own parameters stay untouched and you decide in Nallely where each pot goes).
+Each layer keeps its own row: in the **ALL PARAMETERS** menu, the row you select is assigned to the current layer, and flipping the switch jumps to the row of the other layer and maps it. 
+The pots catch up with the parameters of the new mapping before they take over (no jump, the pot has to reach or cross the recorded value). 
+The row chosen for each layer is not saved yet, it comes back to the default at boot (the parameters picked in the custom rows are saved). 
+The switch state itself is sent on CC#20 (127 on, 0 off) each time it changes, so you can map it in Nallely (the screen shows `L0` or `L1` depending on the layer when you are in the parameters menu).
 
 In Nallely, you can remap each parameter `b1` to `b8` to any port of Nallely session, and you can reroute them also on other LISA's parameters (you can map `b1` on the `cutoff` for example, or the wavetables phase ratio, etc).
 

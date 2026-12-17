@@ -209,8 +209,8 @@ static inline void handle_MIDI(RuntimeState *gstate, VoiceAllocator *voices) {
     FREEZE_STAGE(FZ_MIDI_CC);
     switch (pitch_or_cc) {
 #define X(n, pp, sl, lbl, cc, pot, def, flt, recv, hr) CC_CASE_##recv(n, cc)
-    EXT_PARAMS(X)
-    PLAIN_PARAMS(X)
+      EXT_PARAMS(X)
+      PLAIN_PARAMS(X)
 #undef X
     case MIDI_ENGINE_SEL:
       gstate->engine_idx = map(cc_value, 0, 127, 0, NUM_ENGINES - 1);

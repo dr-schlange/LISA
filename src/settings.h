@@ -29,6 +29,7 @@ typedef struct __attribute__((packed)) {
   uint8_t filter_enabled, midi_enabled, cv_mod1_enabled, cv_mod2_enabled;
   uint8_t oscilloscope_enabled;
   uint8_t enc_state;
+  uint8_t custom_row[2][4];
 } SettingsSnapshot;
 
 static inline SettingsSnapshot snapshot_from(const RuntimeState *s) {
@@ -51,6 +52,7 @@ static inline SettingsSnapshot snapshot_from(const RuntimeState *s) {
   snap.cv_mod2_enabled = s->cv_mod2_enabled;
   snap.oscilloscope_enabled = s->oscilloscope_enabled;
   snap.enc_state = (uint8_t)s->encoder.state;
+  memcpy(snap.custom_row, s->custom_row, sizeof(snap.custom_row));
   return snap;
 }
 
@@ -75,6 +77,9 @@ inline bool save_settings(const RuntimeState *gstate) {
   doc["ch"] = gstate->midi_ch;
   doc["enc"] = (int)gstate->encoder.state;
   doc["osc"] = gstate->oscilloscope_enabled;
+  JsonArray custom = doc["cust"].to<JsonArray>();
+  for (int i = 0; i < 8; i++)
+    custom.add((int)gstate->custom_row[i / 4][i % 4]);
 #define X(n, ...) doc[#n] = gstate->n.value;
   EXT_PARAMS(X)
   PLAIN_PARAMS(X)
@@ -119,6 +124,10 @@ inline void load_settings(RuntimeState *gstate) {
   gstate->midi_ch = doc["ch"] | 1;
   gstate->encoder.state = (EncoderState)(doc["enc"] | 0);
   gstate->oscilloscope_enabled = doc["osc"] | true;
+  for (int i = 0; i < 8; i++) {
+    const int id = doc["cust"][i] | 0;
+    gstate->custom_row[i / 4][i % 4] = (PotParam)(id < PP_NUM ? id : PP_NONE);
+  }
 #define X(n, pp, sl, lbl, cc, pot, def, ...)                                   \
   gstate->n.value = doc[#n] | (float)(def);
   EXT_PARAMS(X)

@@ -23,6 +23,7 @@
 - Add config file to quickly setup different combination for LISA
 - Add support for extra switch (currently used to enable b1 to b4), which is also sent as CC
 - Add new way of mapping pots from the parameter menu
+- Add possibility to map any parameter to any pot fromthe parametere menu (custom row per layer)
 
 ### Fixes
 

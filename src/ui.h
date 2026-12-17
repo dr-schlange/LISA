@@ -339,6 +339,9 @@ static inline void draw_all_parameters(UIState *uistate, RuntimeState *gstate) {
   } else if (cursor < ROW_NUM) {
     display.setCursor(1, (cursor - top) * 11);
     display.print(">");
+  } else if (cursor == ROW_EDIT_CUSTOM) {
+    display.setCursor(1, (shown - top) * 11);
+    display.print("*");
   }
 
   display.setCursor(12, 1);
@@ -349,7 +352,10 @@ static inline void draw_all_parameters(UIState *uistate, RuntimeState *gstate) {
 #endif
 
   for (uint8_t line = 0; line < VISIBLE_ROWS; line++) {
-    const PotParam *slots = POTS_ROWS[top + line];
+    const PotsRow row = (PotsRow)(top + line + 1);
+    const PotParam *slots = pots_row_slots(gstate, row);
+    if (row == ROW_CUSTOM)
+      display.fillRect(124, (line + 1) * 11 + 3, 2, 2, SCREEN_WHITE);
     for (uint8_t pot = 0; pot < NUM_POTS; pot++) {
       draw_param(COLUMN_X[pot], (line + 1) * 11, POT_PARAM_LABELS[slots[pot]],
                  param_by_id(gstate, slots[pot]));

@@ -47,10 +47,14 @@ enum PotsRow {
   ROW_SPREAD,
   ROW_B1_4,
   ROW_B5_8,
+  ROW_CUSTOM, // chosen by the user, one set per layer
   ROW_NUM,
   ROW_EDIT_ENGINE, // hidden state edit engine
+  ROW_EDIT_CUSTOM, // hidden state pick the parameters of the custom row
   ROW_PAGE_SELECT, // hidden state set all parameters page
 };
+
+// clang-format off
 
 #define EXT_PARAMS(X)                                                                                              \
   X(timbre,        PP_TIMBRE,      "tmb", "tmbr amt",      MIDI_TIMBRE,        POT_A, 0.4f,   false, false, true)  \
@@ -86,10 +90,12 @@ enum PotsRow {
 
 enum PotParam : uint8_t {
   PP_NONE,
+// clang-format off
 #define X(n, pp, ...) pp,
   EXT_PARAMS(X)
   PLAIN_PARAMS(X)
 #undef X
+  // clang-format on
   PP_NUM,
 };
 
@@ -223,6 +229,7 @@ struct RuntimeState {
   PotsRow pots_row_state;
   uint8_t pot_layer;
   PotsRow layer_row[2];
+  PotParam custom_row[2][4];
   GlobalSettings glob_settings_state;
   ExtParameter *glob_settings_edit_param;
 
@@ -280,10 +287,12 @@ static_assert(
 // In the order of PotParam! /!\ (mind the order)
 const char *const POT_PARAM_LABELS[PP_NUM] = {
     "-",
+// clang-format off
 #define X(n, pp, sl, ...) sl,
     EXT_PARAMS(X)
     PLAIN_PARAMS(X)
 #undef X
+    // clang-format on
 };
 
 const PotParam POTS_ROWS[][4] = {
@@ -297,8 +306,15 @@ const PotParam POTS_ROWS[][4] = {
     {PP_B1, PP_B2, PP_B3, PP_B4},                         // ROW_B1_4
     {PP_B5, PP_B6, PP_B7, PP_B8},                         // ROW_B5_8
 };
-static_assert(sizeof(POTS_ROWS) / sizeof(POTS_ROWS[0]) == ROW_NUM - 1,
-              "POTS_ROWS must have one entry for each row but the engine row");
+static_assert(
+    sizeof(POTS_ROWS) / sizeof(POTS_ROWS[0]) == ROW_NUM - 2,
+    "POTS_ROWS must have one entry for each row but engine and custom");
+
+static inline const PotParam *pots_row_slots(const RuntimeState *gstate,
+                                             PotsRow row) {
+  return row == ROW_CUSTOM ? gstate->custom_row[gstate->pot_layer]
+                           : POTS_ROWS[row - 1];
+}
 
 static inline Parameter *param_by_id(RuntimeState *gstate, PotParam id) {
   const bool filter = gstate->filter_enabled;
@@ -331,7 +347,7 @@ static inline void map_pots(RuntimeState *gstate, Parameter *A, Parameter *B,
 static inline void apply_row_mapping(RuntimeState *gstate, PotsRow row) {
   if (row == ROW_ENGINE_SELECT || row >= ROW_NUM)
     return;
-  const PotParam *slots = POTS_ROWS[row - 1];
+  const PotParam *slots = pots_row_slots(gstate, row);
   map_pots(gstate, param_by_id(gstate, slots[0]), param_by_id(gstate, slots[1]),
            param_by_id(gstate, slots[2]), param_by_id(gstate, slots[3]));
 }
@@ -344,6 +360,7 @@ static inline void init_global_state(RuntimeState *gstate) {
   gstate->pot_layer = 0;
   gstate->layer_row[0] = ROW_MAIN;
   gstate->layer_row[1] = ROW_B1_4;
+  memset(gstate->custom_row, PP_NONE, sizeof(gstate->custom_row));
   gstate->glob_settings_state = SETTING_PARAMETER;
   gstate->engine_updated = true;
   gstate->last_param_change = 0;
