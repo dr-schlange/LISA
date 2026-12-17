@@ -52,34 +52,44 @@ enum PotsRow {
   ROW_PAGE_SELECT, // hidden state set all parameters page
 };
 
+#define EXT_PARAMS(X)                                                                                              \
+  X(timbre,        PP_TIMBRE,      "tmb", "tmbr amt",      MIDI_TIMBRE,        POT_A, 0.4f,   false, false, true)  \
+  X(color,         PP_COLOR,       "clr", "colr amt",      MIDI_COLOR,         POT_B, 0.3f,   false, false, true)  \
+  X(cutoff,        PP_CUTOFF,      "ctf", "cutoff",        MIDI_CUTOFF,        POT_C, 1.0f,   true,  true,  true)  \
+  X(resonance,     PP_RESONANCE,   "res", "resonance",     MIDI_RESONANCE,     POT_B, 0.25f,  true,  true,  true)  \
+  X(timbre_mod,    PP_TIMBRE_MOD,  "tmd", "tmbr mod",      MIDI_TIMBRE_MOD,    POT_B, 0.f,    false, true,  true)  \
+  X(color_mod,     PP_COLOR_MOD,   "cld", "colr mod",      MIDI_COLOR_MOD,     POT_B, 0.f,    false, true,  true)  \
+  X(fm_mod,        PP_FM_MOD,      "fm",  "fm mod",        MIDI_FM_MOD,        POT_C, 0.f,    false, true,  true)  \
+  X(master_volume, PP_VOLUME,      "vol", "mast vol",      MIDI_MASTER_VOL,    POT_A, 0.7f,   false, true,  true)  \
+  X(env_attack,    PP_ATTACK,      "atk", "envl atk",      MIDI_ATTACK,        POT_A, 0.009f, false, true,  true)  \
+  X(env_release,   PP_RELEASE,     "rel", "envl rel",      MIDI_RELEASE,       POT_B, 0.01f,  false, true,  true)  \
+  X(unison_detune, PP_DETUNE,      "dtu", "unison_detune", MIDI_UNISON_DETUNE, POT_C, 0.55f,  false, true,  true)  \
+  X(panning,       PP_PAN,         "pan", "panning",       MIDI_PANNING,       POT_C, 0.5f,   false, true,  true)  \
+  X(b1,            PP_B1,          "b1",  "b1",            MIDI_B1,            POT_B, 0.01f,  false, false, false) \
+  X(b2,            PP_B2,          "b2",  "b2",            MIDI_B2,            POT_C, 0.01f,  false, false, false) \
+  X(b3,            PP_B3,          "b3",  "b3",            MIDI_B3,            POT_C, 0.01f,  false, false, false) \
+  X(b4,            PP_B4,          "b4",  "b4",            MIDI_B4,            POT_C, 0.01f,  false, false, false) \
+  X(b5,            PP_B5,          "b5",  "b5",            MIDI_B5,            POT_C, 0.01f,  false, false, false) \
+  X(b6,            PP_B6,          "b6",  "b6",            MIDI_B6,            POT_C, 0.01f,  false, false, false) \
+  X(b7,            PP_B7,          "b7",  "b7",            MIDI_B7,            POT_C, 0.01f,  false, false, false) \
+  X(b8,            PP_B8,          "b8",  "b8",            MIDI_B8,            POT_C, 0.01f,  false, false, false)
+
+#define PLAIN_PARAMS(X)                                                                                            \
+  X(filter_type,   PP_FILTER_TYPE, "typ", "filt type",     MIDI_FILTER_TYPE,   POT_A, 0.f,    true,  true,  false) \
+  X(gain,          PP_GAIN,        "gai", "gain",          MIDI_GAIN,          POT_B, 0.25f,  false, true,  true)  \
+  X(fm_slew,       PP_FM_SLEW,     "fsl", "fm slew",       MIDI_FM_SLEW,       POT_C, 0.05f,  false, true,  true)  \
+  X(spread,        PP_SPREAD,      "spr", "spread",        MIDI_SPREAD,        POT_C, 0.f,    false, true,  true)  \
+  X(spread_mode,   PP_SPREAD_MODE, "spm", "spread mode",   MIDI_SPREAD_MODE,   POT_C, 0.f,    false, true,  false) \
+  X(voice_mode,    PP_VOICE_MODE,  "vmd", "voice mode",    MIDI_VOICE_MODE,    POT_C, 0.f,    false, true,  false)
+
+// clang-format on
+
 enum PotParam : uint8_t {
   PP_NONE,
-  PP_TIMBRE,
-  PP_COLOR,
-  PP_CUTOFF,
-  PP_RESONANCE,
-  PP_TIMBRE_MOD,
-  PP_COLOR_MOD,
-  PP_FM_MOD,
-  PP_VOLUME,
-  PP_ATTACK,
-  PP_RELEASE,
-  PP_DETUNE,
-  PP_PAN,
-  PP_GAIN,
-  PP_FILTER_TYPE,
-  PP_FM_SLEW,
-  PP_B1,
-  PP_B2,
-  PP_B3,
-  PP_B4,
-  PP_B5,
-  PP_B6,
-  PP_B7,
-  PP_B8,
-  PP_SPREAD,
-  PP_SPREAD_MODE,
-  PP_VOICE_MODE,
+#define X(n, pp, ...) pp,
+  EXT_PARAMS(X)
+  PLAIN_PARAMS(X)
+#undef X
   PP_NUM,
 };
 
@@ -141,6 +151,10 @@ struct ExtParameter {
   };
 };
 
+#define KINETIC_MASS_DEFAULT 0.2f
+#define KINETIC_DAMPING_DEFAULT 0.4f
+#define KINETIC_STIFFNESS_DEFAULT 0.4f
+
 #define ExtParameterNew(gpio_, midi_cc_, val_)                                 \
   {                                                                            \
     .extended = true, .value = val_, .last_value = (uint8_t)val_,              \
@@ -151,8 +165,8 @@ struct ExtParameter {
         .mass =                                                                \
             {                                                                  \
                 .extended = false,                                             \
-                .value = 0.2f,                                                 \
-                .last_value = (uint8_t)0.2f,                                   \
+                .value = KINETIC_MASS_DEFAULT,                                 \
+                .last_value = (uint8_t)KINETIC_MASS_DEFAULT,                   \
                 .smoothed = 0.2f,                                              \
                 .gpio = gpio_,                                                 \
                 .screen_locked = false,                                        \
@@ -161,8 +175,8 @@ struct ExtParameter {
         .damping =                                                             \
             {                                                                  \
                 .extended = false,                                             \
-                .value = 0.4f,                                                 \
-                .last_value = (uint8_t)0.4,                                    \
+                .value = KINETIC_DAMPING_DEFAULT,                              \
+                .last_value = (uint8_t)KINETIC_DAMPING_DEFAULT,                \
                 .smoothed = 0.4f,                                              \
                 .gpio = gpio_,                                                 \
                 .screen_locked = false,                                        \
@@ -171,8 +185,8 @@ struct ExtParameter {
         .stiffness =                                                           \
             {                                                                  \
                 .extended = false,                                             \
-                .value = 0.4f,                                                 \
-                .last_value = (uint8_t)0.4f,                                   \
+                .value = KINETIC_STIFFNESS_DEFAULT,                            \
+                .last_value = (uint8_t)KINETIC_STIFFNESS_DEFAULT,              \
                 .smoothed = 0.4f,                                              \
                 .gpio = gpio_,                                                 \
                 .screen_locked = false,                                        \
@@ -232,36 +246,14 @@ struct RuntimeState {
   Encoder encoder;
   EncoderStatus encoder_status;
 
-  // ExtParameters
-  ExtParameter timbre;
-  ExtParameter color;
-  ExtParameter cutoff;
-  ExtParameter resonance;
-  ExtParameter timbre_mod;
-  ExtParameter color_mod;
-  ExtParameter fm_mod;
-  ExtParameter master_volume;
-  ExtParameter env_attack;
-  ExtParameter env_release;
-  ExtParameter unison_detune;
-  ExtParameter panning;
-  // Extra params, send CC only
-  ExtParameter b1;
-  ExtParameter b2;
-  ExtParameter b3;
-  ExtParameter b4;
-  ExtParameter b5;
-  ExtParameter b6;
-  ExtParameter b7;
-  ExtParameter b8;
-
-  // Plain parameters
-  Parameter filter_type;
-  Parameter gain;
-  Parameter fm_slew;
-  Parameter spread;
-  Parameter spread_mode;
-  Parameter voice_mode;
+  // Parameters, in the order of the tables
+  // the ExtParameter ones must be contiguous! Be careful! /!\ (mind the order)
+#define X(n, ...) ExtParameter n;
+  EXT_PARAMS(X)
+#undef X
+#define X(n, ...) Parameter n;
+  PLAIN_PARAMS(X)
+#undef X
 
   // Mapped pots
   Parameter *A;
@@ -272,26 +264,11 @@ struct RuntimeState {
   volatile bool system_ready;
 };
 
-const char *const all_parameters[] = {"tmbr amt",
-                                      "colr amt",
-                                      "cutoff",
-                                      "resonance",
-                                      "tmbr mod",
-                                      "colr mod",
-                                      "fm mod",
-                                      "mast vol",
-                                      "envl atk",
-                                      "envl rel",
-                                      "unison_detune",
-                                      "panning",
-                                      "b1",
-                                      "b2",
-                                      "b3",
-                                      "b4",
-                                      "b5",
-                                      "b6",
-                                      "b7",
-                                      "b8"};
+const char *const all_parameters[] = {
+#define X(n, pp, sl, lbl, ...) lbl,
+    EXT_PARAMS(X)
+#undef X
+};
 constexpr uint8_t ALL_PARAMETERS_NUM =
     sizeof(all_parameters) / sizeof(all_parameters[0]);
 
@@ -300,11 +277,14 @@ static_assert(
         (ALL_PARAMETERS_NUM - 1) * sizeof(ExtParameter),
     "ExtParameters must be contiguous, in the same order than all_parameters");
 
-// In the order of PotParam!
+// In the order of PotParam! /!\ (mind the order)
 const char *const POT_PARAM_LABELS[PP_NUM] = {
-    "-",   "tmb", "clr", "ctf", "res", "tmd", "cld", "fm",  "vol",
-    "atk", "rel", "dtu", "pan", "gai", "typ", "fsl", "b1",  "b2",
-    "b3",  "b4",  "b5",  "b6",  "b7",  "b8",  "spr", "spm", "vmd"};
+    "-",
+#define X(n, pp, sl, ...) sl,
+    EXT_PARAMS(X)
+    PLAIN_PARAMS(X)
+#undef X
+};
 
 const PotParam POTS_ROWS[][4] = {
     {PP_TIMBRE, PP_COLOR, PP_CUTOFF, PP_RESONANCE},       // ROW_MAIN
@@ -323,58 +303,12 @@ static_assert(sizeof(POTS_ROWS) / sizeof(POTS_ROWS[0]) == ROW_NUM - 1,
 static inline Parameter *param_by_id(RuntimeState *gstate, PotParam id) {
   const bool filter = gstate->filter_enabled;
   switch (id) {
-  case PP_TIMBRE:
-    return (Parameter *)&(gstate->timbre);
-  case PP_COLOR:
-    return (Parameter *)&(gstate->color);
-  case PP_CUTOFF:
-    return filter ? (Parameter *)&(gstate->cutoff) : NULL;
-  case PP_RESONANCE:
-    return filter ? (Parameter *)&(gstate->resonance) : NULL;
-  case PP_TIMBRE_MOD:
-    return (Parameter *)&(gstate->timbre_mod);
-  case PP_COLOR_MOD:
-    return (Parameter *)&(gstate->color_mod);
-  case PP_FM_MOD:
-    return (Parameter *)&(gstate->fm_mod);
-  case PP_VOLUME:
-    return (Parameter *)&(gstate->master_volume);
-  case PP_ATTACK:
-    return (Parameter *)&(gstate->env_attack);
-  case PP_RELEASE:
-    return (Parameter *)&(gstate->env_release);
-  case PP_DETUNE:
-    return (Parameter *)&(gstate->unison_detune);
-  case PP_PAN:
-    return (Parameter *)&(gstate->panning);
-  case PP_GAIN:
-    return &(gstate->gain);
-  case PP_FILTER_TYPE:
-    return filter ? &(gstate->filter_type) : NULL;
-  case PP_FM_SLEW:
-    return &(gstate->fm_slew);
-  case PP_SPREAD:
-    return &(gstate->spread);
-  case PP_SPREAD_MODE:
-    return &(gstate->spread_mode);
-  case PP_VOICE_MODE:
-    return &(gstate->voice_mode);
-  case PP_B1:
-    return (Parameter *)&(gstate->b1);
-  case PP_B2:
-    return (Parameter *)&(gstate->b2);
-  case PP_B3:
-    return (Parameter *)&(gstate->b3);
-  case PP_B4:
-    return (Parameter *)&(gstate->b4);
-  case PP_B5:
-    return (Parameter *)&(gstate->b5);
-  case PP_B6:
-    return (Parameter *)&(gstate->b6);
-  case PP_B7:
-    return (Parameter *)&(gstate->b7);
-  case PP_B8:
-    return (Parameter *)&(gstate->b8);
+#define X(n, pp, sl, lbl, cc, pot, def, needs_filter, recv, hr)                \
+  case pp:                                                                     \
+    return (needs_filter && !filter) ? NULL : (Parameter *)&(gstate->n);
+    EXT_PARAMS(X)
+    PLAIN_PARAMS(X)
+#undef X
   default:
     return NULL;
   }
@@ -426,34 +360,16 @@ static inline void init_global_state(RuntimeState *gstate) {
   gstate->encoder = EncoderNew(ENCODER_CLK, ENCODER_DT, ENCODER_SW);
   gstate->encoder_status = NO_ACTION;
 
-  gstate->timbre = ExtParameterNew(POT_A, MIDI_TIMBRE, 0.4f);
-  gstate->color = ExtParameterNew(POT_B, MIDI_COLOR, 0.3f);
-  gstate->cutoff = ExtParameterNew(POT_C, MIDI_CUTOFF, 1.0f);
-  gstate->resonance = ExtParameterNew(POT_B, MIDI_RESONANCE, 0.25f);
-  gstate->timbre_mod = ExtParameterNew(POT_B, MIDI_TIMBRE_MOD, 0.f);
-  gstate->color_mod = ExtParameterNew(POT_B, MIDI_COLOR_MOD, 0.f);
-  gstate->fm_mod = ExtParameterNew(POT_C, MIDI_FM_MOD, 0.f);
-  gstate->master_volume = ExtParameterNew(POT_A, MIDI_MASTER_VOL, 0.7f);
-  gstate->env_attack = ExtParameterNew(POT_A, MIDI_ATTACK, 0.009f);
-  gstate->env_release = ExtParameterNew(POT_B, MIDI_RELEASE, 0.01f);
-
-  gstate->b1 = ExtParameterNew(POT_B, MIDI_B1, 0.01f);
-  gstate->b2 = ExtParameterNew(POT_C, MIDI_B2, 0.01f);
-  gstate->b3 = ExtParameterNew(POT_C, MIDI_B3, 0.01f);
-  gstate->b4 = ExtParameterNew(POT_C, MIDI_B4, 0.01f);
-  gstate->b5 = ExtParameterNew(POT_C, MIDI_B5, 0.01f);
-  gstate->b6 = ExtParameterNew(POT_C, MIDI_B6, 0.01f);
-  gstate->b7 = ExtParameterNew(POT_C, MIDI_B7, 0.01f);
-  gstate->b8 = ExtParameterNew(POT_C, MIDI_B8, 0.01f);
-
-  gstate->filter_type = ParameterNew(POT_A, MIDI_FILTER_TYPE, 0.f);
-  gstate->gain = ParameterNew(POT_B, MIDI_GAIN, 0.25f);
-  gstate->fm_slew = ParameterNew(POT_C, MIDI_FM_SLEW, 0.05f);
-  gstate->spread = ParameterNew(POT_C, MIDI_SPREAD, 0.f);
-  gstate->spread_mode = ParameterNew(POT_C, MIDI_SPREAD_MODE, 0.f);
-  gstate->voice_mode = ParameterNew(POT_C, MIDI_VOICE_MODE, 0.f);
-  gstate->unison_detune = ExtParameterNew(POT_C, MIDI_UNISON_DETUNE, 0.55f);
-  gstate->panning = ExtParameterNew(POT_C, MIDI_PANNING, 0.5f);
+  // clang-format off
+#define X(n, pp, sl, lbl, cc, pot, def, flt, recv, hr)                         \
+  gstate->n = ExtParameterNew(pot, cc, def);
+  EXT_PARAMS(X)
+#undef X
+#define X(n, pp, sl, lbl, cc, pot, def, flt, recv, hr)                         \
+  gstate->n = ParameterNew(pot, cc, def);
+  PLAIN_PARAMS(X)
+#undef X
+  // clang-format on
 
   apply_row_mapping(gstate, gstate->layer_row[0]); // not locked at boot
   gstate->glob_settings_edit_param = NULL;
@@ -507,49 +423,15 @@ static inline void set_ext_param_resolution(ExtParameter *param,
 
 static inline void set_all_resolution(RuntimeState *gstate,
                                       ResolutionMode mode) {
-  set_ext_param_resolution(&(gstate->timbre), mode);
-  set_ext_param_resolution(&(gstate->color), mode);
-  set_ext_param_resolution(&(gstate->cutoff), mode);
-  set_ext_param_resolution(&(gstate->resonance), mode);
-  set_ext_param_resolution(&(gstate->timbre_mod), mode);
-  set_ext_param_resolution(&(gstate->color_mod), mode);
-  set_ext_param_resolution(&(gstate->fm_mod), mode);
-  set_ext_param_resolution(&(gstate->master_volume), mode);
-  set_ext_param_resolution(&(gstate->env_attack), mode);
-  set_ext_param_resolution(&(gstate->env_release), mode);
-  set_ext_param_resolution(&(gstate->b1), mode);
-  set_ext_param_resolution(&(gstate->b2), mode);
-  set_ext_param_resolution(&(gstate->b3), mode);
-  set_ext_param_resolution(&(gstate->b4), mode);
-  set_ext_param_resolution(&(gstate->b5), mode);
-  set_ext_param_resolution(&(gstate->b6), mode);
-  set_ext_param_resolution(&(gstate->b7), mode);
-  set_ext_param_resolution(&(gstate->b8), mode);
-  set_ext_param_resolution(&(gstate->unison_detune), mode);
-  set_ext_param_resolution(&(gstate->panning), mode);
+#define X(n, ...) set_ext_param_resolution(&(gstate->n), mode);
+  EXT_PARAMS(X)
+#undef X
 }
 
 static inline void set_all_mode(RuntimeState *gstate, PotMode mode) {
-  gstate->timbre.mode = mode;
-  gstate->color.mode = mode;
-  gstate->cutoff.mode = mode;
-  gstate->resonance.mode = mode;
-  gstate->timbre_mod.mode = mode;
-  gstate->color_mod.mode = mode;
-  gstate->fm_mod.mode = mode;
-  gstate->master_volume.mode = mode;
-  gstate->env_attack.mode = mode;
-  gstate->env_release.mode = mode;
-  gstate->b1.mode = mode;
-  gstate->b2.mode = mode;
-  gstate->b3.mode = mode;
-  gstate->b4.mode = mode;
-  gstate->b5.mode = mode;
-  gstate->b6.mode = mode;
-  gstate->b7.mode = mode;
-  gstate->b8.mode = mode;
-  gstate->unison_detune.mode = mode;
-  gstate->panning.mode = mode;
+#define X(n, ...) gstate->n.mode = mode;
+  EXT_PARAMS(X)
+#undef X
 }
 
 static inline void set_pot_mode(RuntimeState *gstate, PotMode mode) {

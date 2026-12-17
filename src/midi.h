@@ -43,15 +43,12 @@ static inline void send_midi_cc(uint8_t cc, uint8_t value, uint8_t channel) {
 }
 
 static inline void send_all_cc_values(RuntimeState *gstate) {
-  const ExtParameter *ext = &(gstate->timbre);
-  for (uint8_t i = 0; i < ALL_PARAMETERS_NUM; i++) {
-    send_midi_cc(ext[i].midi_cc, (uint8_t)(ext[i].value * 127.f),
-                 gstate->midi_ch);
-  }
-  const Parameter *plain[] = {&gstate->filter_type, &gstate->gain,
-                              &gstate->fm_slew,     &gstate->spread,
-                              &gstate->spread_mode, &gstate->voice_mode};
-  for (const Parameter *p : plain) {
+  const Parameter *all[] = {
+#define X(n, ...) (const Parameter *)&(gstate->n),
+      EXT_PARAMS(X) PLAIN_PARAMS(X)
+#undef X
+  };
+  for (const Parameter *p : all) {
     send_midi_cc(p->midi_cc, (uint8_t)(p->value * 127.f), gstate->midi_ch);
   }
   send_midi_cc(MIDI_ENGINE_SEL,
@@ -69,6 +66,12 @@ static inline void apply_voice_mode(RuntimeState *gstate,
     voices->enqueueSetMode((VoiceMode)group);
   }
 }
+
+#define CC_CASE_true(n, cc)                                                    \
+  case cc:                                                                     \
+    gstate->n.value = cc_value / 127.f;                                        \
+    break;
+#define CC_CASE_false(n, cc)
 
 static inline void handle_MIDI(RuntimeState *gstate, VoiceAllocator *voices) {
   static uint8_t running_status = 0;
@@ -205,15 +208,10 @@ static inline void handle_MIDI(RuntimeState *gstate, VoiceAllocator *voices) {
   if (IS_MIDI_CC(status)) {
     FREEZE_STAGE(FZ_MIDI_CC);
     switch (pitch_or_cc) {
-    case MIDI_VOICE_MODE:
-      gstate->voice_mode.value = cc_value / 127.f;
-      break;
-    case MIDI_GAIN:
-      gstate->gain.value = cc_value / 127.f;
-      break;
-    case MIDI_MASTER_VOL:
-      gstate->master_volume.value = cc_value / 127.f;
-      break;
+#define X(n, pp, sl, lbl, cc, pot, def, flt, recv, hr) CC_CASE_##recv(n, cc)
+    EXT_PARAMS(X)
+    PLAIN_PARAMS(X)
+#undef X
     case MIDI_ENGINE_SEL:
       gstate->engine_idx = map(cc_value, 0, 127, 0, NUM_ENGINES - 1);
       break;
@@ -224,45 +222,6 @@ static inline void handle_MIDI(RuntimeState *gstate, VoiceAllocator *voices) {
     case MIDI_COLOR:
       gstate->color.value = cc_value / 127.f;
       gstate->color.locked = true;
-      break;
-    case MIDI_ATTACK:
-      gstate->env_attack.value = cc_value / 127.f;
-      break;
-    case MIDI_RELEASE:
-      gstate->env_release.value = cc_value / 127.f;
-      break;
-    case MIDI_RESONANCE:
-      gstate->resonance.value = cc_value / 127.f;
-      break;
-    case MIDI_CUTOFF:
-      gstate->cutoff.value = cc_value / 127.f;
-      break;
-    case MIDI_FILTER_TYPE:
-      gstate->filter_type.value = cc_value / 127.f;
-      break;
-    case MIDI_FM_MOD:
-      gstate->fm_mod.value = cc_value / 127.f;
-      break;
-    case MIDI_FM_SLEW:
-      gstate->fm_slew.value = cc_value / 127.f;
-      break;
-    case MIDI_TIMBRE_MOD:
-      gstate->timbre_mod.value = cc_value / 127.f;
-      break;
-    case MIDI_COLOR_MOD:
-      gstate->color_mod.value = cc_value / 127.f;
-      break;
-    case MIDI_UNISON_DETUNE:
-      gstate->unison_detune.value = cc_value / 127.f;
-      break;
-    case MIDI_PANNING:
-      gstate->panning.value = cc_value / 127.f;
-      break;
-    case MIDI_SPREAD:
-      gstate->spread.value = cc_value / 127.f;
-      break;
-    case MIDI_SPREAD_MODE:
-      gstate->spread_mode.value = cc_value / 127.f;
       break;
     case MIDI_DEV:
       switch (cc_value) {

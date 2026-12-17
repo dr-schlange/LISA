@@ -179,6 +179,12 @@ static inline void handle_HR(RuntimeState *gstate, VoiceAllocator *voices) {
   }
 }
 
+#define HR_CASE_true(n, cc)                                                    \
+  case cc:                                                                     \
+    gstate->n.value = HR_NORMALIZED(msg->value);                               \
+    break;
+#define HR_CASE_false(n, cc)
+
 static inline void route_message(RuntimeState *gstate, VoiceAllocator *voices,
                                  HRMessage *msg) {
   // Pitchwheel equivalent routing
@@ -216,51 +222,10 @@ static inline void route_message(RuntimeState *gstate, VoiceAllocator *voices,
     }
   }
   switch (msg->cc) {
-  case MIDI_GAIN:
-    gstate->gain.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_MASTER_VOL:
-    gstate->master_volume.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_TIMBRE:
-    gstate->timbre.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_COLOR:
-    gstate->color.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_ATTACK:
-    gstate->env_attack.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_RELEASE:
-    gstate->env_release.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_RESONANCE:
-    gstate->resonance.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_CUTOFF:
-    gstate->cutoff.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_FM_MOD:
-    gstate->fm_mod.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_FM_SLEW:
-    gstate->fm_slew.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_TIMBRE_MOD:
-    gstate->timbre_mod.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_COLOR_MOD:
-    gstate->color_mod.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_UNISON_DETUNE:
-    gstate->unison_detune.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_PANNING:
-    gstate->panning.value = HR_NORMALIZED(msg->value);
-    break;
-  case MIDI_SPREAD:
-    gstate->spread.value = HR_NORMALIZED(msg->value);
-    break;
+#define X(n, pp, sl, lbl, cc, pot, def, flt, recv, hr) HR_CASE_##hr(n, cc)
+    EXT_PARAMS(X)
+    PLAIN_PARAMS(X)
+#undef X
   case MIDI_WT_AUTO_BLEND_K:
     WavetableStreamingOscillator::setBlendK(
         map(msg->value, 0, 65535, BLEND_K_MIN, BLEND_K_MAX));
