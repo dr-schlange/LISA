@@ -7,6 +7,42 @@ LISA is a hard-fork of the [VIJA synthesizer v1.0.2](https://github.com/ledlaux/
 
 [![LISA prototype YouTube video](https://github.com/user-attachments/assets/869b1643-a442-4342-b996-ab718886e035)](https://www.youtube.com/watch?v=1RY8hzp2-kY;start=11)
 
+## Table of contents
+
+- [Features](#features)
+- [How LISA and Nallely fit together](#how-lisa-and-nallely-fit-together)
+- [LIVE engine: Live Dynamic Wavetable Scanner](#live-engine-live-dynamic-wavetable-scanner)
+- [Stereo spread](#stereo-spread)
+- [HR protocol (high resolution)](#hr-protocol-high-resolution)
+  - [Overview](#overview)
+  - [Impacted parameters](#impacted-parameters)
+  - [Implementation by the host](#implementation-by-the-host)
+- [USB audio](#usb-audio)
+- [Menu System & UI](#menu-system--ui)
+  - [Filter Mode (Default)](#filter-mode-default)
+  - [CV Modulation Mode1](#cv-modulation-mode1)
+  - [CV Modulation Mode2](#cv-modulation-mode2)
+  - [MIDI Modulation Mode](#midi-modulation-mode)
+  - [All Modes OFF](#all-modes-off)
+- [Software Setup](#software-setup)
+  - [Quick deployment and testing using arduino-cli and Nallely](#quick-deployment-and-testing-using-arduino-cli-and-nallely)
+- [Schematic & Wiring](#schematic--wiring)
+  - [Audio Output (I2S DAC)](#audio-output-i2s-dac)
+  - [Control & Display](#control--display)
+  - [Potentiometers (ADC)](#potentiometers-adc)
+  - [MIDI Input via UART (optional)](#midi-input-via-uart-optional)
+  - [ON/OFF Switch (optional)](#onoff-switch-optional)
+- [LIVE engine (Live Dynamic Wavetable Scanning) simulator](#live-engine-live-dynamic-wavetable-scanning-simulator)
+  - [Installation](#installation)
+  - [Run it](#run-it)
+  - [Differences with the actual LIVE engine](#differences-with-the-actual-live-engine)
+- [MIDI Implementation (CC Chart)](#midi-implementation-cc-chart)
+- [License](#license)
+  - [Copyright](#copyright)
+  - [Third-Party Components](#third-party-components)
+  - [Attribution](#attribution)
+- [Version history](#version-history)
+
 ## Features
 
 Features inherited from **VIJA**:
@@ -90,8 +126,8 @@ Timbre and color form an XY pad, each table sits in a corner:
 - **Color** crossfades between the bottom tables (1, 2) and the top ones (3, 4).
 - The weights are bilinear (a table weighs `x * y`, `(1-x) * y`, etc.), then compressed toward the center with a curve: the range of the pad is reduced, and even at a corner the other tables stay slightly audible. The engine is a blend, not a table selector. The timbre/color modulation amounts (CC#16/17) work as for the other engines.
 - **Levels** (CC#96-99) are a per-table gain applied after the XY weights (default 127). Use them to silence a table (0), to rebalance, or to modulate a table's presence independently of the XY position. As any CC# or pitcheel in LISA, they are fully modulable from external sources.
-</details>
 
+</details>
 
 <details><summary>Writing modes and write index</summary>
 Each table has a mode (CC#112-115, groups of 32: 0-31, 32-63, 64-95, 96-127):
@@ -106,7 +142,6 @@ Each table has a mode (CC#112-115, groups of 32: 0-31, 32-63, 64-95, 96-127):
 With the manual modes, the write index is the "pen position": a second signal moves the index while the first one gives the value, which draws the table like a scanner. `reset write index` (CC#118) puts the write index of every table back to 0, `freeze` (CC#119-123) stops the writing of one or all tables and keep their shape to be played/heard, `reset all wavetables` (CC#117) clears them.
 </details>
 
-
 <details><summary>Phase ratio, phase offset and hard sync</summary>
 Each table can read at its own speed and position (pitchwheel channels 6-13, see the chart and the notes under it):
 
@@ -114,6 +149,7 @@ Each table can read at its own speed and position (pitchwheel channels 6-13, see
 - **Offset** shifts the reading position of a table. It only matters relative to the other tables (PWM-like phasing), or at note-on.
 - **Hard sync** (CC#91): each table restarts when a master phase at the played pitch wraps. Together with ratios different from 1.0 it gives the classic sync-sweep timbre.
 - **Retrigger** (CC#124) resets the phases at each note-on, otherwise the phases run free. **Phase reset** (CC#126) resets them manually.
+
 </details>
 
 <details><summary>Sluggish mode</summary>
@@ -554,9 +590,9 @@ CC#100-104 and CC#21-23 are sent by the pots when a row of the **ALL PARAMETERS*
 They are sent CCs that are here mainly to provide extra actions to LISA used as a MIDI controller in general, and can achieve internal rewiring if used with Nallely.
 
 A switch between a GPIO and GND (`POT_SWITCH` in a config, GPIO7 in `rp2350-full`, but you can also add it on a rp2040 and map it to any GPIO. Without it there is no switch) picks the layer of the pot mapping: layer 0 with the switch open (default row: timbre, color, cutoff, resonance), layer 1 with the switch closed (default row: `b1` to `b4`, so LISA's own parameters stay untouched and you decide in Nallely where each pot goes).
-Each layer keeps its own row: in the **ALL PARAMETERS** menu, the row you select is assigned to the current layer, and flipping the switch jumps to the row of the other layer and maps it. 
-The pots catch up with the parameters of the new mapping before they take over (no jump, the pot has to reach or cross the recorded value). 
-The row chosen for each layer is not saved yet, it comes back to the default at boot (the parameters picked in the custom rows are saved). 
+Each layer keeps its own row: in the **ALL PARAMETERS** menu, the row you select is assigned to the current layer, and flipping the switch jumps to the row of the other layer and maps it.
+The pots catch up with the parameters of the new mapping before they take over (no jump, the pot has to reach or cross the recorded value).
+The row chosen for each layer is not saved yet, it comes back to the default at boot (the parameters picked in the custom rows are saved).
 The switch state itself is sent on CC#20 (127 on, 0 off) each time it changes, so you can map it in Nallely (the screen shows `L0` or `L1` depending on the layer when you are in the parameters menu).
 
 In Nallely, you can remap each parameter `b1` to `b8` to any port of Nallely session, and you can reroute them also on other LISA's parameters (you can map `b1` on the `cutoff` for example, or the wavetables phase ratio, etc).
