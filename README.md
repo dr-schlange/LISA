@@ -297,8 +297,8 @@ There is 2 additional screens which are accessible with a single or double press
    - `dmp`: the **damping** of the damping factor of the sprint (going towards 100% damps the oscillation),
    - `stf`: the **stiffness** of the spring (going towards 100% oscillation become like a pendulum, almost LFO),
 
-\* At this point, if you are in `CATCHUP` resolution mode (default mode), the levels will stay put until you move the related pot close from the parameter recorded value.
-\* At this point, if you are in `RAW` resolution mode, the levels will adujst with the values of the pots! Use this feature to quickly prepare new values for your row and jump to the values when pressing the encoder.
+\* At this point, if you are in `CATCHUP` resolution mode (default mode), the levels will stay put until you move the related pot close from the parameter recorded value. While a pot waits like this and you move it, a small modal shows the name of the parameter, the recorded value (a line) and the pot position (a block) with an arrow telling in which direction to turn. It disappears 1 s after the pot stops, as soon as the pot has caught up, and it never shows in `RAW` mode.
+\* In `RAW` resolution mode the pot is never locked: the parameter follows the pot at once, and jumps to its position when you move it after a row or layer change.
 
 ### Filter Mode (Default)
 

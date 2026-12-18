@@ -166,6 +166,8 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #define MIDI_UART_RX 13
 
 #define POT_READ_POLL_MS 4
+#define CATCHUP_MODAL_HYST 0.01f
+#define CATCHUP_MODAL_MS 1000
 #define POT_A A0
 #define POT_B A1
 #define POT_C A2

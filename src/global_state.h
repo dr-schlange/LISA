@@ -230,6 +230,7 @@ struct RuntimeState {
   uint8_t pot_layer;
   PotsRow layer_row[2];
   PotParam custom_row[2][4];
+  unsigned long catchup_moved_ms[4];
   GlobalSettings glob_settings_state;
   ExtParameter *glob_settings_edit_param;
 
@@ -295,6 +296,17 @@ const char *const POT_PARAM_LABELS[PP_NUM] = {
     // clang-format on
 };
 
+// In the order of PotParam! /!\ (mind the order)
+const char *const POT_PARAM_NAMES[PP_NUM] = {
+    "-",
+// clang-format off
+#define X(n, pp, sl, lbl, ...) lbl,
+    EXT_PARAMS(X)
+    PLAIN_PARAMS(X)
+#undef X
+    // clang-format on
+};
+
 const PotParam POTS_ROWS[][4] = {
     {PP_TIMBRE, PP_COLOR, PP_CUTOFF, PP_RESONANCE},       // ROW_MAIN
     {PP_VOLUME, PP_GAIN, PP_PAN, PP_SPREAD},              // ROW_GENERAL
@@ -330,6 +342,13 @@ static inline Parameter *param_by_id(RuntimeState *gstate, PotParam id) {
   }
 }
 
+static inline const char *param_name(RuntimeState *gstate, const Parameter *p) {
+  for (uint8_t id = 1; id < PP_NUM; id++)
+    if (param_by_id(gstate, (PotParam)id) == p)
+      return POT_PARAM_NAMES[id];
+  return "-";
+}
+
 static inline void map_pots(RuntimeState *gstate, Parameter *A, Parameter *B,
                             Parameter *C, Parameter *D = NULL) {
   Parameter *slots[4] = {A, B, C, D};
@@ -361,6 +380,7 @@ static inline void init_global_state(RuntimeState *gstate) {
   gstate->layer_row[0] = ROW_MAIN;
   gstate->layer_row[1] = ROW_B1_4;
   memset(gstate->custom_row, PP_NONE, sizeof(gstate->custom_row));
+  memset(gstate->catchup_moved_ms, 0, sizeof(gstate->catchup_moved_ms));
   gstate->glob_settings_state = SETTING_PARAMETER;
   gstate->engine_updated = true;
   gstate->last_param_change = 0;
@@ -403,6 +423,14 @@ static inline void lock_mapped_pots(RuntimeState *gstate, bool status) {
   for (Parameter *param : mapped)
     if (param)
       set_screen_lock(param, status);
+}
+
+static inline bool catchup_pot_moving(const RuntimeState *gstate, uint8_t i) {
+  const Parameter *p[] = {gstate->A, gstate->B, gstate->C, gstate->D};
+  return p[i] && p[i]->screen_locked && p[i]->resolution_mode == RES_CATCHUP &&
+         p[i]->catchup_side != 0 && gstate->catchup_moved_ms[i] != 0 &&
+         fabsf(p[i]->smoothed - p[i]->value) > CATCHUP_MODAL_HYST &&
+         millis() - gstate->catchup_moved_ms[i] < CATCHUP_MODAL_MS;
 }
 
 static inline bool mapped_pots_locked(RuntimeState *gstate) {

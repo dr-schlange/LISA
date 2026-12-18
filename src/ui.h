@@ -122,7 +122,38 @@ static inline void setup_display() {
   display.display();
 }
 
-inline void draw_scope(UIState *uistate) {
+static inline void draw_catchup_modal(RuntimeState *gstate) {
+  Parameter *mapped[] = {gstate->A, gstate->B, gstate->C, gstate->D};
+  uint8_t shown[4], n = 0;
+  for (uint8_t i = 0; i < 4; i++)
+    if (catchup_pot_moving(gstate, i))
+      shown[n++] = i;
+  if (n == 0)
+    return;
+
+  const int16_t h = n * 10 + 4, x = 4, y = (64 - h) / 2;
+  display.fillRect(x, y, 120, h, SCREEN_BLACK);
+  display.drawRect(x, y, 120, h, SCREEN_WHITE);
+  display.setTextSize(1);
+  display.setTextColor(SCREEN_WHITE);
+  for (uint8_t k = 0; k < n; k++) {
+    const Parameter *p = mapped[shown[k]];
+    const int16_t ry = y + 2 + k * 10, bx = x + 68, bw = 46;
+    char name[10];
+    snprintf(name, sizeof(name), "%.9s", param_name(gstate, p));
+    display.setCursor(x + 4, ry + 1);
+    display.print(name);
+    display.setCursor(x + 58, ry + 1);
+    display.print(p->smoothed < p->value ? '>' : '<');
+    display.drawRect(bx, ry, bw, 8, SCREEN_WHITE);
+    display.drawFastVLine(bx + (int16_t)(p->value * (bw - 1)), ry - 1, 10,
+                          SCREEN_WHITE); // locked value
+    display.fillRect(bx + (int16_t)(p->smoothed * (bw - 3)), ry + 2, 3, 4,
+                     SCREEN_WHITE); // pot
+  }
+}
+
+inline void draw_scope(UIState *uistate, RuntimeState *gstate) {
   if (!uistate->scope_ready)
     return;
 
@@ -136,6 +167,7 @@ inline void draw_scope(UIState *uistate) {
     display.drawLine(i, y1, i + 1, y2, SCREEN_WHITE);
   }
 
+  draw_catchup_modal(gstate);
   display.display();
   uistate->scope_ready = false;
 }
@@ -218,6 +250,7 @@ inline void draw_live_scope(UIState *uistate, RuntimeState *gstate) {
                        SCREEN_BLACK);
     }
   }
+  draw_catchup_modal(gstate);
   display.display();
   uistate->scope_ready = false;
 }
@@ -300,6 +333,7 @@ void draw_engine_ui(RuntimeState *gstate, UIState *uistate) {
     display.setCursor(128 - w - 2, 55);
     display.print(buf);
   }
+  draw_catchup_modal(gstate);
   display.display();
 }
 
@@ -370,6 +404,7 @@ static inline void draw_all_parameters(UIState *uistate, RuntimeState *gstate) {
     display.print("v");
   }
 
+  draw_catchup_modal(gstate);
   display.display();
 }
 
@@ -487,7 +522,7 @@ static inline void draw_ui(RuntimeState *gstate, UIState *uistate) {
       if (gstate->engine_idx >= braids::MACRO_OSC_SHAPE_LAST)
         draw_live_scope(uistate, gstate);
       else
-        draw_scope(uistate);
+        draw_scope(uistate, gstate);
       break;
     case ENGINE_SELECT_MODE:
     case ENGINE_SETTINGS_CONFIG:

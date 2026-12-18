@@ -151,6 +151,40 @@ static inline void update_kinetic_physics(RuntimeState *gstate,
   }
 }
 
+static inline void track_catchup_motion(RuntimeState *gstate) {
+  static const Parameter *tracked[4];
+  static float anchor[4];
+  static bool was_moving = false;
+  Parameter *mapped[] = {gstate->A, gstate->B, gstate->C, gstate->D};
+  bool moving = false;
+  for (uint8_t i = 0; i < 4; i++) {
+    Parameter *p = mapped[i];
+    const bool waiting = p && p->screen_locked &&
+                         p->resolution_mode == RES_CATCHUP &&
+                         p->catchup_side != 0;
+    if (!waiting) {
+      tracked[i] = NULL;
+      continue;
+    }
+    if (tracked[i] != p) {
+      tracked[i] = p;
+      anchor[i] = p->smoothed;
+      gstate->catchup_moved_ms[i] = 0;
+      continue;
+    }
+    if (fabsf(p->smoothed - anchor[i]) > CATCHUP_MODAL_HYST) {
+      anchor[i] = p->smoothed;
+      gstate->catchup_moved_ms[i] = millis();
+      SCHEDULE_REFRESH(gstate);
+    }
+    moving |= catchup_pot_moving(gstate, i);
+  }
+  if (moving != was_moving) {
+    was_moving = moving;
+    SCHEDULE_REFRESH(gstate);
+  }
+}
+
 void handle_control(RuntimeState *gstate) {
   static float smoothT = 0.5f;
   static float smoothC = 0.5f;
@@ -207,6 +241,7 @@ void handle_control(RuntimeState *gstate) {
     return;
   }
   editing_custom = false;
+  track_catchup_motion(gstate);
 
   float rT = analogRead(POT_TIMBRE) / 1023.0f;
   float rC = analogRead(POT_COLOR) / 1023.0f;
