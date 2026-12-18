@@ -243,11 +243,11 @@ void handle_control(RuntimeState *gstate) {
   editing_custom = false;
   track_catchup_motion(gstate);
 
-  float rT = analogRead(POT_TIMBRE) / 1023.0f;
-  float rC = analogRead(POT_COLOR) / 1023.0f;
-  float srcT = analogRead(POT_TIMBRE_MOD) / 1023.0f;
+  float rT = analogRead(POT_A) / 1023.0f;
+  float rC = analogRead(POT_B) / 1023.0f;
+  float srcT = analogRead(POT_C) / 1023.0f;
 #if NUM_POTS >= 4
-  float srcC = analogRead(POT_COLOR_MOD) / 1023.0f;
+  float srcC = analogRead(POT_D) / 1023.0f;
 #else
   float srcC = 0.5f;
 #endif

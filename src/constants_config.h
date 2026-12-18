@@ -168,16 +168,10 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #define POT_READ_POLL_MS 4
 #define CATCHUP_MODAL_HYST 0.01f
 #define CATCHUP_MODAL_MS 1000
-#define POT_A A0
-#define POT_B A1
-#define POT_C A2
-#define POT_D A3
-#define POT_TIMBRE A0     // GPIO26
-#define POT_COLOR A1      // GPIO27
-#define POT_TIMBRE_MOD A2 // GPIO28
-#define POT_CUTOFF A2     // GPIO28
-#define POT_COLOR_MOD A3  // GPIO29
-#define POT_RESONANCE A3  // GPIO29
+#define POT_A A0          // GPIO26
+#define POT_B A1          // GPIO27
+#define POT_C A2          // GPIO28
+#define POT_D A3          // GPIO29
 #ifndef NUM_POTS
 #if defined(ARDUINO_RASPBERRY_PI_PICO) ||                                      \
     defined(ARDUINO_RASPBERRY_PI_PICO_W) ||                                    \
