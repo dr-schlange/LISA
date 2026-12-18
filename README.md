@@ -66,16 +66,16 @@ A 1 Hz LFO in Python can draw one cycle of a wavetable, and LISA plays it as a n
 The `LIVE` engine plays 4 wavetables of 256 points each.
 Nothing is stored in the firmware: the tables are filled in real time by a host (Nallely or anything that sends pitchwheel messages), so the sound is whatever the 4 incoming signals draw.
 
-### How it works
-
-1. **Writing.** Each table has its own stream (pitchwheel channels 1-4). Every received value is written at the write position of its table, which advances by one point per value, and wraps after 256 points (one "lap"). A 1 Hz LFO sent at about 260 values/s fills one table in about 1 s, so the table shows one cycle of the LFO. Sub-1 Hz signals prefers a lower send rate, otherwise the lap is shorter than the signal. A sub-1 Hz signal, with the sluggish mode (on by default, see below) activated, the signal will spread over multiple frames which will morph from one to the other. With the sluggish mode disabled, the played wavetable will be rewritten while it plays. This brings interesting timbral movement depending on what you're looking for.
+<details><summary>Flow Overview</summary>
+  1. **Writing.** Each table has its own stream (pitchwheel channels 1-4, or dedicated HighResolution channel if you're using Nallely to stream data). Every received value is written at the write position of its table, which goes forward by one point per value, and wraps after 256 points (one "lap"). A 1 Hz an LFO from Nallely sends 256 values/s fills one table in about 1s, so the table shows one cycle of the LFO. Sub-1 Hz signals prefers a lower send rate, otherwise the lap is shorter than the signal. A sub-1 Hz signal, with the sluggish mode (on by default, see below) activated, the signal will spread over multiple frames which will morph from one to the other. With the sluggish mode disabled, the played wavetable will be rewritten while it plays. This brings interesting timbral movement depending on what you're looking for. In Nallely you can increase the number of value sent by seconds.
 2. **Reading.** Each voice reads the 4 tables with their own levels at the played pitch (linear interpolation) and mixes them with 4 weights. The tables are shared by all the voices.
 3. **Mixing.** The weights come from **timbre** (X axis) and **color** (Y axis), and from the 4 per-table levels.
 
 The sound therefore moves when the stream changes (the table shape changes), and when timbre/color move (the weights change), and both can be driven by LFOs, sequencers, sensors, etc. Basically, anything that can send a stream of floats at any rate.
 
-### Mixing: timbre, color and levels
+</details>
 
+<details><summary>Mixing: timbre, color and levels</summary>
 Timbre and color form an XY pad, each table sits in a corner:
 
 ```
@@ -90,9 +90,10 @@ Timbre and color form an XY pad, each table sits in a corner:
 - **Color** crossfades between the bottom tables (1, 2) and the top ones (3, 4).
 - The weights are bilinear (a table weighs `x * y`, `(1-x) * y`, etc.), then compressed toward the center with a curve: the range of the pad is reduced, and even at a corner the other tables stay slightly audible. The engine is a blend, not a table selector. The timbre/color modulation amounts (CC#16/17) work as for the other engines.
 - **Levels** (CC#96-99) are a per-table gain applied after the XY weights (default 127). Use them to silence a table (0), to rebalance, or to modulate a table's presence independently of the XY position. As any CC# or pitcheel in LISA, they are fully modulable from external sources.
+</details>
 
-### Writing modes and write index
 
+<details><summary>Writing modes and write index</summary>
 Each table has a mode (CC#112-115, groups of 32: 0-31, 32-63, 64-95, 96-127):
 
 | Mode                  | Behavior                                                                                                  |
@@ -103,18 +104,19 @@ Each table has a mode (CC#112-115, groups of 32: 0-31, 32-63, 64-95, 96-127):
 | `manual_interpolated` | Same, with a linear interpolation from the previous index to the new one.                                 |
 
 With the manual modes, the write index is the "pen position": a second signal moves the index while the first one gives the value, which draws the table like a scanner. `reset write index` (CC#118) puts the write index of every table back to 0, `freeze` (CC#119-123) stops the writing of one or all tables and keep their shape to be played/heard, `reset all wavetables` (CC#117) clears them.
+</details>
 
-### Phase ratio, phase offset and hard sync
 
+<details><summary>Phase ratio, phase offset and hard sync</summary>
 Each table can read at its own speed and position (pitchwheel channels 6-13, see the chart and the notes under it):
 
 - **Ratio** changes the reading speed of a table relative to the played pitch. 1.0 is the default, 2.0 plays an octave higher, negative values read backward. When tables have different ratios, they drift apart in phase and the result sounds more like FM than like a harmonic mix.
 - **Offset** shifts the reading position of a table. It only matters relative to the other tables (PWM-like phasing), or at note-on.
 - **Hard sync** (CC#91): each table restarts when a master phase at the played pitch wraps. Together with ratios different from 1.0 it gives the classic sync-sweep timbre.
 - **Retrigger** (CC#124) resets the phases at each note-on, otherwise the phases run free. **Phase reset** (CC#126) resets them manually.
+</details>
 
-### Sluggish mode
-
+<details><summary>Sluggish mode</summary>
 Without sluggish mode, a table is read while it is written: every new value is heard immediately, and the table is the signal as it is right now. In **sluggish mode** (CC#94, `ON` is a value < 64 and `OFF` a value >= 64, on by default in the firmware), the signal is spread over several laps (frames) instead. Each lap of the stream is kept as a frame, and the sound reads a slow crossfade between those frames, so the table is never only the present: it carries a memory of its past self, and the timbre drifts from what the signal was a few laps ago toward what it is now.
 
 - **Depth** (CC#93): number of laps kept, from 2 to 16. A deeper memory is a longer trail of past table shapes.
@@ -123,10 +125,10 @@ Without sluggish mode, a table is read while it is written: every new value is h
 - **Automatic** (CC#105, value >= 64): the crossfade runs by itself at the speed given by the factor. If it is off, the position in the memory is controlled by CC#107 (0 is the oldest lap, 127 the newest), so you can scrub the past of the tables with a knob or an LFO.
 
 Sluggish mode needs at least 2 completed laps before it does anything. It turns fast or jittery sources into smooth, evolving timbres, where the non-sluggish mode follows every detail of the source.
+</details>
 
-### A typical configuration
-
-This section presents a tipycal configuration in Python (the configuration doesn't have to be written in Python and can be patched live from Nallely's GUI, a mobile and touch friendly webui).
+<details><summary>A typical configuration</summary>
+  This section presents a tipycal configuration in Python (the configuration doesn't have to be written in Python and can be patched live from Nallely's GUI, a mobile and touch friendly webui).
 A slow, evolving pad, with Nallely (`lisa` is the device, `lfo1`...`lfo4` are LFOs at different low speeds, sine, triangle, saw and square for example):
 
 ```python
@@ -169,6 +171,7 @@ Note that this configuration relies on Nallely's Python API for LISA.
 This API is generated from a [YAML description](https://github.com/dr-schlange/nallely-midi/blob/main/nallely/lisa/lisa-pico.yaml), if you have another MIDI chart or any other device, you can write your own YAML description and generate your Python API from it.
 
 The [simulator](#live-engine-live-dynamic-wavetable-scanning-simulator) reproduces this engine on a computer if you want to try the ideas without the hardware. Only a subset of LISA features are there, but the sluggish mode, the stereo spread (CC#13, CC#19) the pan (CC#14) and the per-table phase ratio are, and that gives you a first appreciation about what the LIVE engine offers to you.
+</details>
 
 ## Stereo spread
 
