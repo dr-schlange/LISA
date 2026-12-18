@@ -14,6 +14,7 @@
 // clang-format on
 
 #define CLOSENESS 0.01f
+#define SMOOTH_POT 0.10f // was 0.06f
 
 static inline int8_t catchup_side_of(float pot, float value) {
   return pot > value ? 1 : -1;
@@ -57,9 +58,6 @@ static inline void handle_pot_parameter(Parameter *param, RuntimeState *gstate,
   // quantizing for comparison
   uint8_t quantized = peek_pot_quantized(param, raw_value, smoothing_factor);
   if (quantized != param->last_value) {
-    if (param->screen_locked && param->resolution_mode == RES_RAW) {
-      return;
-    }
     if (param->screen_locked && param->resolution_mode == RES_CATCHUP) {
       // catchup! The pot reached the value, or crossed it since the lock
       if (catchup_reached(param->smoothed, param->value, param->catchup_side)) {
@@ -152,8 +150,6 @@ static inline void update_kinetic_physics(RuntimeState *gstate,
     param->kinetic.last_midi_send = midi_value;
   }
 }
-
-#define SMOOTH_POT 0.15f // was 0.06f
 
 void handle_control(RuntimeState *gstate) {
   static float smoothT = 0.5f;

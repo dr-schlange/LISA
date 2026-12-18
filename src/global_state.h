@@ -394,7 +394,7 @@ static inline void init_global_state(RuntimeState *gstate) {
 }
 
 static inline void set_screen_lock(Parameter *param, bool status) {
-  param->screen_locked = status;
+  param->screen_locked = status && param->resolution_mode != RES_RAW;
   param->catchup_side = 0;
 }
 
@@ -428,6 +428,8 @@ static inline void set_pot_layer(RuntimeState *gstate, uint8_t layer) {
 static inline void set_parameter_resolution(Parameter *param,
                                             ResolutionMode mode) {
   param->resolution_mode = mode;
+  if (mode == RES_RAW)
+    param->screen_locked = false;
 }
 
 static inline void set_ext_param_resolution(ExtParameter *param,
