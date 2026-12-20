@@ -12,6 +12,7 @@ LISA is a hard-fork of the [VIJA synthesizer v1.0.2](https://github.com/ledlaux/
 - [Features](#features)
 - [How LISA and Nallely fit together](#how-lisa-and-nallely-fit-together)
 - [LIVE engine: Live Dynamic Wavetable Scanner](#live-engine-live-dynamic-wavetable-scanner)
+- [Ring modulator](#ring-modulator)
 - [Stereo spread](#stereo-spread)
 - [HR protocol (high resolution)](#hr-protocol-high-resolution)
   - [Overview](#overview)
@@ -58,6 +59,7 @@ Features added in **LISA**:
 
 - **Up to 8 Voices Polyphony** at 44.1 kHz (depending on the engine, some will handle only 5 or 7 properly, unison mode is up to 4 voices only). The `LIVE` engine runs all 8 voices, in poly (e.g. 2 chords of 4 notes) or in unison (4 notes, 2 voices each). The voices are independent: each one has its own oscillator phase, its own envelope and its own filter, so notes keep their own attack, release and filter state when others start or stop.
 - **LIVE engine: Live Dynamic Wavetable Scanner** 4 wavetables filled in real time by streams from Nallely or any source that can send pitchwheel data (one channel per table), mixed with vector synthesis-style XY mixing. The technique of filling a wavetable from a slow signal comes from [Scanned Synthesis](https://ccrma.stanford.edu/~verplank/S2S/ScannedSynthesis.PDF), without any physical model bound to it: bring your own from a Nallely patch or module. See [LIVE engine: Live Dynamic Wavetable Scanner](#live-engine-live-dynamic-wavetable-scanner).
+- **Ring modulator** Each voice is multiplied by a carrier waveform streamed from Nallely (pitchwheel channel 14), at a ratio of the note's pitch, with optional hard sync, for every engine. See [Ring modulator](#ring-modulator).
 - **Stereo spread** Each voice gets a position in the stereo field (constant-power pan), chosen by one of 4 placement modes, see [Stereo spread](#stereo-spread).
 - **USB audio output** LISA is also view by the host system as an USB audio microphone (44.1 kHz, 16-bit stereo), so the host can record or listen to it without the I2S DAC, see [USB audio](#usb-audio).
 - **HR protocol** Optional 16-bit resolution input (second USB serial port) for continuous parameters and wavetable streams, used by Nallely, see [HR protocol](#hr-protocol-high-resolution). Regular MIDI stays fully supported.
@@ -208,6 +210,23 @@ This API is generated from a [YAML description](https://github.com/dr-schlange/n
 
 The [simulator](#live-engine-live-dynamic-wavetable-scanning-simulator) reproduces this engine on a computer if you want to try the ideas without the hardware. Only a subset of LISA features are there, but the sluggish mode, the stereo spread (CC#13, CC#19) the pan (CC#14) and the per-table phase ratio are, and that gives you a first appreciation about what the LIVE engine offers to you.
 </details>
+
+## Ring modulator
+
+Each voice goes through a ring modulator before the filter: `VCO -> ring mod -> filter -> VCA -> pan`.
+The voice is multiplied by a carrier, a 256-point waveform streamed on pitchwheel channel 14 (one value per point, it wraps after 256 points like a LIVE wavetable).
+The carrier is shared by all the voices, each voice reads it with its own phase, at `ratio x` the frequency of its note, so the sidebands follow the keyboard.
+It works with every engine, not only `LIVE`.
+
+| CC #   | Parameter | Values                                                                                    |
+| :----- | :-------- | :---------------------------------------------------------------------------------------- |
+| **24** | Ratio     | `value / 16`: 16 is 1.0 (default), 32 is 2.0, 24 is 1.5, up to 7.94                       |
+| **25** | Amount    | Dry/wet: 0 leaves the voice unchanged, 127 is fully ring modulated (default 64)           |
+| **26** | Sync      | >= 64: the carrier restarts with each cycle of the note (`LIVE` engine only), default off |
+
+Notes:
+
+- The simulator doesn't have the ring mod.
 
 ## Stereo spread
 
@@ -538,6 +557,9 @@ LISA responds to the following Control Change (CC) messages on the selected MIDI
 | **21**                        | b6 (send CC only)                                                 |
 | **22**                        | b7 (send CC only)                                                 |
 | **23**                        | b8 (send CC only)                                                 |
+| **24**                        | Ring mod ratio (`value / 16`, 16: 1.0)                            |
+| **25**                        | Ring mod amount (0: off)                                          |
+| **26**                        | Ring mod sync (>= 64: on, default off) (\*\*)                     |
 | **64**                        | Sustain (Hold notes)                                              |
 | **71**                        | Filter Resonance                                                  |
 | **74**                        | Filter Cutoff                                                     |
@@ -584,6 +606,7 @@ LISA responds to the following Control Change (CC) messages on the selected MIDI
 | **pitchwheel** channel 5      | Pitch bend, +-2 semitones, all engines                            |
 | **pitchwheel** channels 6-9   | Phase ratio of wavetable 1-4 (\*\*\*\*)                           |
 | **pitchwheel** channels 10-13 | Phase offset of wavetable 1-4 (\*\*\*\*)                          |
+| **pitchwheel** channel 14     | Streams the ring mod carrier, all engines                         |
 | **127**                       | Reset USB to upload from IDE (WARNING: for dev mode)\*            |
 
 CC#100-104 and CC#21-23 are sent by the pots when a row of the **ALL PARAMETERS** mode maps them on `b1` to `b8`.

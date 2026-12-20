@@ -195,6 +195,10 @@ static inline void route_message(RuntimeState *gstate, VoiceAllocator *voices,
       gstate->pitch_bend = (int16_t)MUL_Q15(raw, MIDI_PB_BEND_RANGE_UNITS);
       return;
     }
+    if (channel == MIDI_PB_CH_RING_CARRIER) {
+      Carrier::stream_carrier(raw);
+      return;
+    }
     if (WavetableStreamingOscillator::isLiveMode()) {
       // wavetable samples, one channel per wavetable
       if (channel < MIDI_PB_CH_PITCH_BEND) {

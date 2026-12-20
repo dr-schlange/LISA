@@ -95,6 +95,9 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #define MIDI_B6 21
 #define MIDI_B7 22
 #define MIDI_B8 23
+#define MIDI_RINGMOD_RATIO 24
+#define MIDI_RINGMOD_AMOUNT 25
+#define MIDI_RINGMOD_SYNC 26
 #define MIDI_SUSTAIN 64
 #define MIDI_RESONANCE 71
 #define MIDI_CUTOFF 74
@@ -139,6 +142,7 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #define MIDI_PB_CH_PITCH_BEND 4
 #define MIDI_PB_CH_RATIO_FIRST 5
 #define MIDI_PB_CH_OFFSET_FIRST 9
+#define MIDI_PB_CH_RING_CARRIER 13
 #define MIDI_PB_BEND_RANGE_UNITS 256 // 2 semitones * 128 (braids note scale)
 
 // Buttons, Encoders
@@ -168,10 +172,10 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #define POT_READ_POLL_MS 4
 #define CATCHUP_MODAL_HYST 0.01f
 #define CATCHUP_MODAL_MS 1000
-#define POT_A A0          // GPIO26
-#define POT_B A1          // GPIO27
-#define POT_C A2          // GPIO28
-#define POT_D A3          // GPIO29
+#define POT_A A0 // GPIO26
+#define POT_B A1 // GPIO27
+#define POT_C A2 // GPIO28
+#define POT_D A3 // GPIO29
 #ifndef NUM_POTS
 #if defined(ARDUINO_RASPBERRY_PI_PICO) ||                                      \
     defined(ARDUINO_RASPBERRY_PI_PICO_W) ||                                    \

@@ -610,6 +610,8 @@ public:
   inline static void setHardSync(bool on) { hard_sync_ = on; }
   inline static void setLiveMode(bool on) { live_ = on; }
   inline static bool isLiveMode() { return live_; }
+  inline uint32_t phase_increment() { return ComputePhaseIncrement(pitch_); }
+  inline uint32_t master_phase() { return master_phase_; }
 
 private:
   static const uint16_t kPitchTableStart = 128 * 128;

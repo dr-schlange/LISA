@@ -55,7 +55,7 @@ enum PotsRow {
 };
 
 // clang-format off
-
+// (n, pp, sl, lbl, cc, pot, def, needs_filter, recv, hr)
 #define EXT_PARAMS(X)                                                                                              \
   X(timbre,        PP_TIMBRE,      "tmb", "tmbr amt",      MIDI_TIMBRE,        POT_A, 0.4f,   false, false, true)  \
   X(color,         PP_COLOR,       "clr", "colr amt",      MIDI_COLOR,         POT_B, 0.3f,   false, false, true)  \
@@ -67,7 +67,7 @@ enum PotsRow {
   X(master_volume, PP_VOLUME,      "vol", "mast vol",      MIDI_MASTER_VOL,    POT_A, 0.7f,   false, true,  true)  \
   X(env_attack,    PP_ATTACK,      "atk", "envl atk",      MIDI_ATTACK,        POT_A, 0.009f, false, true,  true)  \
   X(env_release,   PP_RELEASE,     "rel", "envl rel",      MIDI_RELEASE,       POT_B, 0.01f,  false, true,  true)  \
-  X(unison_detune, PP_DETUNE,      "dtu", "unison_detune", MIDI_UNISON_DETUNE, POT_C, 0.55f,  false, true,  true)  \
+  X(unison_detune, PP_DETUNE,      "dtu", "unison detune", MIDI_UNISON_DETUNE, POT_C, 0.55f,  false, true,  true)  \
   X(panning,       PP_PAN,         "pan", "panning",       MIDI_PANNING,       POT_C, 0.5f,   false, true,  true)  \
   X(b1,            PP_B1,          "b1",  "b1",            MIDI_B1,            POT_B, 0.01f,  false, false, false) \
   X(b2,            PP_B2,          "b2",  "b2",            MIDI_B2,            POT_C, 0.01f,  false, false, false) \
@@ -78,13 +78,17 @@ enum PotsRow {
   X(b7,            PP_B7,          "b7",  "b7",            MIDI_B7,            POT_C, 0.01f,  false, false, false) \
   X(b8,            PP_B8,          "b8",  "b8",            MIDI_B8,            POT_C, 0.01f,  false, false, false)
 
+// (n, pp, sl, lbl, cc, pot, def, needs_filter, recv, hr)
 #define PLAIN_PARAMS(X)                                                                                            \
-  X(filter_type,   PP_FILTER_TYPE, "typ", "filt type",     MIDI_FILTER_TYPE,   POT_A, 0.f,    true,  true,  false) \
-  X(gain,          PP_GAIN,        "gai", "gain",          MIDI_GAIN,          POT_B, 0.25f,  false, true,  true)  \
-  X(fm_slew,       PP_FM_SLEW,     "fsl", "fm slew",       MIDI_FM_SLEW,       POT_C, 0.05f,  false, true,  true)  \
-  X(spread,        PP_SPREAD,      "spr", "spread",        MIDI_SPREAD,        POT_C, 0.f,    false, true,  true)  \
-  X(spread_mode,   PP_SPREAD_MODE, "spm", "spread mode",   MIDI_SPREAD_MODE,   POT_C, 0.f,    false, true,  false) \
-  X(voice_mode,    PP_VOICE_MODE,  "vmd", "voice mode",    MIDI_VOICE_MODE,    POT_C, 0.f,    false, true,  false)
+  X(filter_type,    PP_FILTER_TYPE, "typ", "filt type",     MIDI_FILTER_TYPE,   POT_A, 0.f,    true,  true,  false) \
+  X(gain,           PP_GAIN,        "gai", "gain",          MIDI_GAIN,          POT_B, 0.25f,  false, true,  true)  \
+  X(fm_slew,        PP_FM_SLEW,     "fsl", "fm slew",       MIDI_FM_SLEW,       POT_C, 0.05f,  false, true,  true)  \
+  X(spread,         PP_SPREAD,      "spr", "spread",        MIDI_SPREAD,        POT_C, 0.f,    false, true,  true)  \
+  X(spread_mode,    PP_SPREAD_MODE, "spm", "spread mode",   MIDI_SPREAD_MODE,   POT_C, 0.f,    false, true,  false) \
+  X(voice_mode,     PP_VOICE_MODE,  "vmd", "voice mode",    MIDI_VOICE_MODE,    POT_C, 0.f,    false, true,  false) \
+  X(ringmod_ratio,  PP_RINGMOD_RATIO, "rto", "ringmod ratio", MIDI_RINGMOD_RATIO, POT_C, 0.126f, false, true, true) \
+  X(ringmod_amount, PP_RINGMOD_AMOUNT, "rAm", "ringmod amount", MIDI_RINGMOD_AMOUNT, POT_C, 0.5f, false, true, true) \
+  X(ringmod_sync,   PP_RINGMOD_SYNC,  "rSy", "ringmod sync",    MIDI_RINGMOD_SYNC,    POT_C, 0.f,    false, true,  false)
 
 // clang-format on
 

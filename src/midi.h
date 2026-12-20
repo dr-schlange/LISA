@@ -152,6 +152,10 @@ static inline void handle_MIDI(RuntimeState *gstate, VoiceAllocator *voices) {
       gstate->pitch_bend = (int16_t)((raw * MIDI_PB_BEND_RANGE_UNITS) >> 13);
       return;
     }
+    if (channel == MIDI_PB_CH_RING_CARRIER) {
+      Carrier::stream_carrier((int16_t)(raw << 2));
+      return;
+    }
     if (WavetableStreamingOscillator::isLiveMode()) {
       // wavetable samples, one channel per wavetable
       if (channel < MIDI_PB_CH_PITCH_BEND) {

@@ -14,6 +14,9 @@
 #include "constants_config.h"
 #include "freezedebug.h"
 #include "wavetable_streaming.h"
+#include "envelope.h"
+#include "vca.h"
+#include "vco.h"
 #include "global_state.h"
 // clang-format on
 
@@ -22,17 +25,12 @@
 #define CUTOFF_SPAN (128 * 128 - 1 - CUTOFF_MIN)
 
 #define VOICE_ACTIVE 0b00000001
-#define VOICE_LAST_TRIG 0b00000010
 #define VOICE_SUSTAINED 0b00000100
 #define VOICE_SECONDARY 0b00001000
 
 #define set_active(flags) (flags |= VOICE_ACTIVE)
 #define is_active(flags) (flags & VOICE_ACTIVE)
 #define reset_active(flags) (flags &= ~VOICE_ACTIVE)
-
-#define set_last_trig(flags) (flags |= VOICE_LAST_TRIG)
-#define is_last_trig(flags) (flags & VOICE_LAST_TRIG)
-#define reset_last_trig(flags) (flags &= ~VOICE_LAST_TRIG)
 
 #define set_sustained(flags) (flags |= VOICE_SUSTAINED)
 #define is_sustained(flags) (flags & VOICE_SUSTAINED)
@@ -42,15 +40,6 @@
 #define is_secondary(flags) (flags & VOICE_SECONDARY)
 #define reset_secondary(flags) (flags &= ~VOICE_SECONDARY)
 
-#define VOICE_RETRIGGERING 0b00010000
-#define set_retriggering(flags) (flags |= VOICE_RETRIGGERING)
-#define is_retriggering(flags) (flags & VOICE_RETRIGGERING)
-#define reset_retriggering(flags) (flags &= ~VOICE_RETRIGGERING)
-
-#define RETRIGGER_FADE_SECONDS 0.002f
-
-#define ENV_EPSILON_Q15 4 // ~0.0001 * 32767
-#define ENV_HIRES_BITS 8  // extra fractional bits so slow decays don't floor
 #define ABS_SLEW_EPSILON_Q15 164     // ~0.005 * 32767
 #define ABS_DIFF_EPSILON_Q15 328     // ~0.01 * 32767
 #define ABS_DIFF2_EPSILON_Q15 33     // ~0.001 * 32767
@@ -107,42 +96,97 @@ struct RenderParams {
   braids::SvfMode filter_type;
   int32_t dry_scale;
   int32_t wet_scale;
+  int32_t ringmod_ratio;  // Q16
+  int16_t ringmod_amount; // Q15
+  bool ringmod_sync;
+};
+
+class Carrier {
+public:
+  static inline int16_t buffer[257];
+
+  static inline void Init() {
+    for (int i = 0; i < 257; i++)
+      buffer[i] = Q15_ONE;
+    write_idx_ = 0;
+  }
+
+  static inline void stream_carrier(int16_t sample) {
+    buffer[write_idx_] = sample;
+    if (write_idx_ == 0)
+      buffer[256] = sample;
+    write_idx_ = (write_idx_ + 1) & 255;
+  }
+
+private:
+  static inline uint16_t write_idx_ = 0;
+};
+
+class RingMod {
+public:
+  // Q16, WT_RATIO_ONE == 1.0
+  inline void set_ratio(int32_t ratio) { ratio_ = ratio; }
+  // Q15 dry/wet
+  inline void set_amount(int16_t amount) { amount_ = amount; }
+  inline void set_sync(bool sync) { sync_ = sync; }
+
+  inline void reset() { phase_ = 0; }
+
+  inline void set_increment(uint32_t note_inc) {
+    carrier_inc_ = (uint32_t)(((int64_t)note_inc * ratio_) >> 16);
+  }
+
+  inline int32_t Process(int32_t in, uint32_t next, bool wrapped) {
+    if (sync_ && wrapped)
+      phase_ = (uint32_t)(((uint64_t)next * (uint32_t)ratio_) >> 16); // Q16 mul
+    else
+      phase_ += carrier_inc_;
+    const int32_t ringed = MUL_Q15(in, Interpolate824(Carrier::buffer, phase_));
+    return in + MUL_Q15(ringed - in, amount_);
+  }
+
+private:
+  int32_t ratio_ = WT_RATIO_ONE;
+  int16_t amount_ = 0;
+  bool sync_ = false;
+  uint32_t phase_ = 0;
+  uint32_t carrier_inc_ = 0;
 };
 
 class Voice {
 public:
-  WavetableStreamingOscillator osc;
+  Vco vco;
   uint8_t flags;
   int16_t pitch;
   int16_t velocity;
-  int16_t env;
   uint32_t age;
   int32_t pos = 0;
 
   Voice() {
     flags = 0b00000000;
-    env = 0;
-    env_hires_ = 0;
-    vel_smoothed_ = 0;
-    osc.Init(SAMPLE_RATE);
+    vco.Init();
     filter_.Init();
   }
 
   inline void setup(int16_t pitch_, int16_t velocity_) {
-    if (pitch_ == pitch && env > ENV_EPSILON_Q15) {
-      set_retriggering(flags);
+    if (pitch_ == pitch && env() > ENV_EPSILON_Q15) {
+      envelope_.retrigger();
+    }
+    // Only on a silent voice: on a sounding one the carrier jump would click
+    if (env() < ENV_EPSILON_Q15) {
+      ringmod_.reset();
     }
     pitch = pitch_;
     velocity = velocity_;
     set_active(flags);
     reset_secondary(flags);
-    reset_last_trig(flags);
+    vco.rearm();
     age = global_age++;
   }
 
   inline void render(int32_t mix_l[AUDIO_BLOCK], int32_t mix_r[AUDIO_BLOCK],
                      const RenderParams &p, int32_t gain_l, int32_t gain_r) {
-    if (!is_active(flags) && !is_sustained(flags) && env < ENV_EPSILON_Q15)
+    if (!is_active(flags) && !is_sustained(flags) && env() < ENV_EPSILON_Q15)
       return;
 
     filter_.set_frequency(
@@ -150,89 +194,69 @@ public:
     filter_.set_resonance((int16_t)p.res_slew);
     filter_.set_mode(p.filter_type);
 
-    // >> 2 == * 0.25
-    vel_smoothed_ += (int16_t)((int32_t)velocity - (int32_t)vel_smoothed_) >> 2;
-
-    // 12 semitones * 128 (braids note scale unit)
     int16_t oscpitch =
         pitch + (int16_t)MUL_Q15(p.fm_slew, 12 * 128) + p.pitch_bend;
     if (is_secondary(flags)) {
       oscpitch += (int16_t)((p.unison_detune - 0.5f) * 128.0f);
     }
-    osc.set_pitch(oscpitch);
+    vco.set_pitch(oscpitch);
+    vco.set_shape((int32_t)p.timbre + (int32_t)p.timb_slew,
+                  (int32_t)p.color + (int32_t)p.color_slew);
+    vco.set_gate(is_active(flags));
 
-    int32_t t = constrain((int32_t)p.timbre + (int32_t)p.timb_slew, 0, Q15_ONE);
-    int32_t m = constrain((int32_t)p.color + (int32_t)p.color_slew, 0, Q15_ONE);
-    osc.set_parameters((int16_t)t, (int16_t)m);
+    // Ringmod setup
+    uint32_t master = vco.osc.master_phase();
+    const uint32_t note_inc = vco.osc.phase_increment();
+    ringmod_.set_ratio(p.ringmod_ratio);
+    ringmod_.set_amount(p.ringmod_amount);
+    ringmod_.set_sync(p.ringmod_sync);
+    ringmod_.set_increment(note_inc);
+    const int16_t *audio = vco.Render();
 
-    if (is_active(flags) && !is_last_trig(flags))
-      osc.Strike();
+    // Envelope setup
+    envelope_.set_attack_coef(p.attack_coef);
+    envelope_.set_release_coef(p.release_coef);
+    envelope_.set_gate(is_active(flags) || is_sustained(flags));
+    // VCA setup
+    vca_.set_velocity(velocity);
+    vca_.set_gain(p.block_gain);
 
-    if (is_active(flags)) {
-      set_last_trig(flags);
-    } else {
-      reset_last_trig(flags);
-    }
-    osc.Render(sync_buffer_, buffer_, AUDIO_BLOCK);
-
-    static const int32_t kRetriggerCoef =
-        (int32_t)((1.0f -
-                   expf(-1.0f / (SAMPLE_RATE * RETRIGGER_FADE_SECONDS))) *
-                  1073741824.0f);
-
-    int16_t envTarget;
-    int32_t coef;
-    if (is_retriggering(flags)) {
-      envTarget = 0;
-      coef = kRetriggerCoef;
-    } else {
-      envTarget = (is_active(flags) || is_sustained(flags)) ? Q15_ONE : 0;
-      coef = envTarget ? p.attack_coef : p.release_coef;
-    }
-    const int32_t envTarget_hires = (int32_t)envTarget << ENV_HIRES_BITS;
-
+    // VCO -> ringmod -> filter -> VCA -> pan
     for (int i = 0; i < AUDIO_BLOCK; i++) {
-      const int32_t diff = envTarget_hires - env_hires_;
-      // coef is Q30, so the multiply needs a 64b intermediate
-      env_hires_ += (int32_t)(((int64_t)diff * coef) >> 30);
-      if (envTarget == 0 && env_hires_ < (ENV_EPSILON_Q15 << ENV_HIRES_BITS))
-        env_hires_ = 0;
-      env = (int16_t)(env_hires_ >> ENV_HIRES_BITS);
-
-      if (is_retriggering(flags) && env <= ENV_EPSILON_Q15) {
-        reset_retriggering(flags);
-      }
-
-      const int32_t amp = MUL_Q15(MUL_Q15(env, vel_smoothed_), p.block_gain);
-
-      const int32_t dry_sample = buffer_[i];
+      const uint32_t next = master + note_inc;
+      const int32_t dry_sample =
+          ringmod_.Process(audio[i], next, next < master);
+      master = next;
       const int32_t wet_raw = filter_.Process(dry_sample);
       const int32_t wet_sample = constrain(wet_raw, -Q15_ONE, Q15_ONE);
       const int32_t filtered =
           MUL_Q15(dry_sample, p.dry_scale) + MUL_Q15(wet_sample, p.wet_scale);
 
-      const int32_t v = MUL_Q15(filtered, amp);
+      const int32_t v = vca_.Process(filtered, envelope_.Process());
       mix_l[i] += MUL_Q15(v, gain_l);
       mix_r[i] += MUL_Q15(v, gain_r);
     }
   }
 
-  inline void resetPhase() { osc.reset_phase(); }
+  inline void resetPhase() { vco.reset_phase(); }
+
+  inline int16_t env() const { return envelope_.env; }
+  inline void resetEnvelope() { envelope_.reset(); }
 
 private:
   braids::Svf filter_;
-  int32_t env_hires_;
-  int16_t vel_smoothed_;
-  int16_t buffer_[AUDIO_BLOCK];
-  uint8_t sync_buffer_[AUDIO_BLOCK];
+  Envelope envelope_;
+  Vca vca_;
+  RingMod ringmod_;
 };
 
 class VoiceAllocator {
 public:
   VoiceAllocator(const RuntimeState *gstate) : gstate_(gstate) {
     mode_ = VOICE_POLY;
+    Carrier::Init();
     for (int v = 0; v < MAX_VOICES; v++) {
-      voices_[v].osc.Init(SAMPLE_RATE);
+      voices_[v].vco.Init();
       reset_active(voices_[v].flags);
       gain_l_[v] = gain_r_[v] = Q15_ONE;
     }
@@ -332,6 +356,16 @@ public:
     const int32_t dry_scale = Q15_ONE - mix_slew_;
     const int32_t wet_scale = mix_slew_;
 
+    // ratio: 0..127/16 (MIDI 16 = 1, 32 = 2, ...), exact integers from MIDI
+    const int32_t ringmod_ratio =
+        (int32_t)(gstate->ringmod_ratio.value * (127.f / 16.f) * WT_RATIO_ONE);
+    SLEW_Q15(ringmod_amount_slew_, Q15(gstate->ringmod_amount.value),
+             SLEW_COEF_FAST);
+    // Only the LIVE engine tracks the master phase the sync follows
+    const bool ringmod_sync =
+        WavetableStreamingOscillator::isLiveMode() &&
+        midi_get_group((uint8_t)(gstate->ringmod_sync.value * 127.f), 2);
+
     render_params_ = {timb_q15,
                       col_q15,
                       timb_slew_,
@@ -346,7 +380,10 @@ public:
                       res_slew_,
                       filter_type_,
                       dry_scale,
-                      wet_scale};
+                      wet_scale,
+                      ringmod_ratio,
+                      (int16_t)ringmod_amount_slew_,
+                      ringmod_sync};
 
     SLEW_Q15(spread_slew_, Q15(gstate->spread.value), SLEW_COEF_FAST);
     for (int v = 0; v < MAX_VOICES; v++) {
@@ -366,13 +403,13 @@ public:
 
   inline void setLiveMode(bool activate) {
     for (int v = 0; v < MAX_VOICES; v++) {
-      voices_[v].osc.setLiveMode(activate);
+      voices_[v].vco.osc.setLiveMode(activate);
     }
   }
 
   inline void setEngine(braids::MacroOscillatorShape shape) {
     for (int v = 0; v < MAX_VOICES; v++) {
-      voices_[v].osc.set_shape(shape);
+      voices_[v].vco.osc.set_shape(shape);
     }
   }
 
@@ -399,6 +436,8 @@ private:
   uint32_t rng_ = 1;
   int32_t pingpong_ = Q15_ONE;
   braids::SvfMode filter_type_ = braids::SVF_MODE_LP;
+  int32_t ringmod_amount_slew_ = 0;
+
   float last_filter_type_knob_ = -1.f;
 
   inline void applyCommand(const VoiceCommand &cmd) {
@@ -494,7 +533,7 @@ private:
       if (!is_active(voice->flags) && voice->pitch == pitch) {
         return i;
       }
-      if (!is_active(voice->flags) && voice->env == 0) {
+      if (!is_active(voice->flags) && voice->env() == 0) {
         return i;
       }
       if (voice->age < old_age) {
@@ -553,7 +592,7 @@ private:
       if (!is_active(voice->flags) && voice->pitch == pitch) {
         return i;
       }
-      if (!is_active(voice->flags) && voice->env == 0) {
+      if (!is_active(voice->flags) && voice->env() == 0) {
         return i;
       }
       if (voice->age < old_age) {
@@ -639,9 +678,9 @@ private:
       Voice &voice = voices_[i];
       reset_active(voice.flags);
       reset_sustained(voice.flags);
-      reset_last_trig(voice.flags);
+      voice.vco.rearm();
       reset_secondary(voice.flags);
-      voice.env = 0;
+      voice.resetEnvelope();
     }
   }
 

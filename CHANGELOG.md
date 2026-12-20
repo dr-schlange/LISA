@@ -4,7 +4,7 @@
 
 ### Features
 
-- *Add peak envelope computation as feature on the rendered sound (transmitted via MIDI to listeners)* Disabled
+- _Add peak envelope computation as feature on the rendered sound (transmitted via MIDI to listeners)_ Disabled
 - Convert most of the operation in the audio loop to q15 while introducing a VoiceAllocator and Voice class
 - Change project main structure (.h files in a dedicated src/ folder)
 - Possibility to pass up to 8 voices at sample rate 48000 (up to 4 voices at 96000)
@@ -25,6 +25,7 @@
 - Add new way of mapping pots from the parameter menu
 - Add possibility to map any parameter to any pot fromthe parametere menu (custom row per layer)
 - Add modal to see where we need to catchup (usefull when switching between layers)
+- Add a per-voice ring modulator
 
 ### Fixes
 
