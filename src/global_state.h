@@ -81,7 +81,7 @@ enum PotsRow {
 // (n, pp, sl, lbl, cc, pot, def, needs_filter, recv, hr)
 #define PLAIN_PARAMS(X)                                                                                            \
   X(filter_type,    PP_FILTER_TYPE, "typ", "filt type",     MIDI_FILTER_TYPE,   POT_A, 0.f,    true,  true,  false) \
-  X(filter_punch,   PP_FILTER_PUNCH, "pch", "filt punch",   MIDI_FILTER_PUNCH,  POT_C, 0.f,    true,  true,  true)  \
+  X(filter_amount,   PP_FILTER_AMOUNT, "amt", "filt amount",   MIDI_FILTER_AMOUNT,  POT_C, 0.f,    true,  true,  true)  \
   X(gain,           PP_GAIN,        "gai", "gain",          MIDI_GAIN,          POT_B, 0.25f,  false, true,  true)  \
   X(fm_slew,        PP_FM_SLEW,     "fsl", "fm slew",       MIDI_FM_SLEW,       POT_C, 0.05f,  false, true,  true)  \
   X(spread,         PP_SPREAD,      "spr", "spread",        MIDI_SPREAD,        POT_C, 0.f,    false, true,  true)  \
@@ -313,15 +313,15 @@ const char *const POT_PARAM_NAMES[PP_NUM] = {
 };
 
 const PotParam POTS_ROWS[][4] = {
-    {PP_TIMBRE, PP_COLOR, PP_CUTOFF, PP_RESONANCE},       // ROW_MAIN
-    {PP_VOLUME, PP_GAIN, PP_PAN, PP_SPREAD},              // ROW_GENERAL
-    {PP_TIMBRE, PP_TIMBRE_MOD, PP_COLOR, PP_COLOR_MOD},   // ROW_TIMBRE
-    {PP_FM_MOD, PP_FM_SLEW, PP_DETUNE, PP_VOICE_MODE},    // ROW_FM
-    {PP_CUTOFF, PP_RESONANCE, PP_FILTER_TYPE, PP_SPREAD}, // ROW_FILTER
-    {PP_ATTACK, PP_RELEASE, PP_CUTOFF, PP_RESONANCE},     // ROW_ENVELOPE
-    {PP_SPREAD, PP_CUTOFF, PP_RESONANCE, PP_SPREAD_MODE}, // ROW_SPREAD
-    {PP_B1, PP_B2, PP_B3, PP_B4},                         // ROW_B1_4
-    {PP_B5, PP_B6, PP_B7, PP_B8},                         // ROW_B5_8
+    {PP_TIMBRE, PP_COLOR, PP_CUTOFF, PP_RESONANCE},              // ROW_MAIN
+    {PP_VOLUME, PP_GAIN, PP_PAN, PP_SPREAD},                     // ROW_GENERAL
+    {PP_TIMBRE, PP_TIMBRE_MOD, PP_COLOR, PP_COLOR_MOD},          // ROW_TIMBRE
+    {PP_FM_MOD, PP_FM_SLEW, PP_DETUNE, PP_VOICE_MODE},           // ROW_FM
+    {PP_CUTOFF, PP_RESONANCE, PP_FILTER_AMOUNT, PP_FILTER_TYPE}, // ROW_FILTER
+    {PP_ATTACK, PP_RELEASE, PP_CUTOFF, PP_RESONANCE},            // ROW_ENVELOPE
+    {PP_SPREAD, PP_CUTOFF, PP_RESONANCE, PP_SPREAD_MODE},        // ROW_SPREAD
+    {PP_B1, PP_B2, PP_B3, PP_B4},                                // ROW_B1_4
+    {PP_B5, PP_B6, PP_B7, PP_B8},                                // ROW_B5_8
 };
 static_assert(
     sizeof(POTS_ROWS) / sizeof(POTS_ROWS[0]) == ROW_NUM - 2,

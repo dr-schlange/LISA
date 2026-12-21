@@ -107,7 +107,7 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #define MIDI_RESONANCE 71
 #define MIDI_CUTOFF 74
 #define MIDI_FILTER_TYPE 75
-#define MIDI_FILTER_PUNCH 76
+#define MIDI_FILTER_AMOUNT 76
 #define MIDI_WT_HARD_SYNC 91
 #define MIDI_WT_BLEND_DIRECTION 92
 #define MIDI_WT_SNAPSHOT_DEPTH 93

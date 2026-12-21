@@ -94,7 +94,7 @@ struct RenderParams {
   int32_t cut_slew;
   int32_t res_slew;
   braids::SvfMode filter_type;
-  uint16_t filter_punch;
+  int16_t filter_amount;
   int32_t dry_scale;
   int32_t wet_scale;
   int32_t ringmod_ratio;  // Q16
@@ -168,11 +168,11 @@ public:
     PROF_LAP(PROF_VCO);
 
     // Set filter parameters
-    filter_.set_frequency(
-        (int16_t)(CUTOFF_MIN + MUL_Q15(p.cut_slew, CUTOFF_SPAN)));
+    const int32_t cut =
+        constrain(p.cut_slew + MUL_Q15(p.filter_amount, env()), 0, Q15_ONE);
+    filter_.set_frequency((int16_t)(CUTOFF_MIN + MUL_Q15(cut, CUTOFF_SPAN)));
     filter_.set_resonance((int16_t)p.res_slew);
     filter_.set_mode(p.filter_type);
-    filter_.set_punch(p.filter_punch);
 
     // Set envelope parameters
     envelope_.set_attack_coef(p.attack_coef);
@@ -321,7 +321,7 @@ public:
 
     SLEW_Q15(cut_slew_, Q15(gstate->cutoff.value), SLEW_COEF_FAST);
     SLEW_Q15(res_slew_, Q15(gstate->resonance.value), SLEW_COEF_FAST);
-    SLEW_Q15(punch_slew_, Q15(gstate->filter_punch.value), SLEW_COEF_FAST);
+    SLEW_Q15(amount_slew_, Q15(gstate->filter_amount.value), SLEW_COEF_FAST);
     SLEW_Q15(mix_slew_, gstate->filter_enabled ? Q15_ONE : 0, SLEW_COEF_SLOW);
 
     if (gstate->filter_type.value != last_filter_type_knob_) {
@@ -356,7 +356,7 @@ public:
                       cut_slew_,
                       res_slew_,
                       filter_type_,
-                      (uint16_t)(punch_slew_ << 1), // Q15 -> 0..65534
+                      (int16_t)amount_slew_,
                       dry_scale,
                       wet_scale,
                       ringmod_ratio,
@@ -405,7 +405,7 @@ private:
   float last_rel_ = -1.f;
   int32_t cut_slew_ = 0;
   int32_t res_slew_ = 0;
-  int32_t punch_slew_ = 0;
+  int32_t amount_slew_ = 0;
   int32_t mix_slew_ = 0;
   int32_t spread_slew_ = 0;
   RenderParams render_params_;
