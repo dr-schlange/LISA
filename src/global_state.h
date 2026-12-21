@@ -81,6 +81,7 @@ enum PotsRow {
 // (n, pp, sl, lbl, cc, pot, def, needs_filter, recv, hr)
 #define PLAIN_PARAMS(X)                                                                                            \
   X(filter_type,    PP_FILTER_TYPE, "typ", "filt type",     MIDI_FILTER_TYPE,   POT_A, 0.f,    true,  true,  false) \
+  X(filter_punch,   PP_FILTER_PUNCH, "pch", "filt punch",   MIDI_FILTER_PUNCH,  POT_C, 0.f,    true,  true,  true)  \
   X(gain,           PP_GAIN,        "gai", "gain",          MIDI_GAIN,          POT_B, 0.25f,  false, true,  true)  \
   X(fm_slew,        PP_FM_SLEW,     "fsl", "fm slew",       MIDI_FM_SLEW,       POT_C, 0.05f,  false, true,  true)  \
   X(spread,         PP_SPREAD,      "spr", "spread",        MIDI_SPREAD,        POT_C, 0.f,    false, true,  true)  \

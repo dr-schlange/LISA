@@ -564,6 +564,7 @@ LISA responds to the following Control Change (CC) messages on the selected MIDI
 | **71**                        | Filter Resonance                                                  |
 | **74**                        | Filter Cutoff                                                     |
 | **75**                        | Filter Type                                                       |
+| **76**                        | Filter Punch (0: off, loud parts open the filter)                 |
 | **91**                        | Hard sync of the wavetable phases (>= 64: on, default off) (\*\*) |
 | **92**                        | Slug blending direction (\*\*\*)                                  |
 | **93**                        | Slug Depth (temporal memory) (\*\*\*)                             |

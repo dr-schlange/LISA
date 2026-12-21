@@ -94,6 +94,7 @@ struct RenderParams {
   int32_t cut_slew;
   int32_t res_slew;
   braids::SvfMode filter_type;
+  uint16_t filter_punch;
   int32_t dry_scale;
   int32_t wet_scale;
   int32_t ringmod_ratio;  // Q16
@@ -171,6 +172,7 @@ public:
         (int16_t)(CUTOFF_MIN + MUL_Q15(p.cut_slew, CUTOFF_SPAN)));
     filter_.set_resonance((int16_t)p.res_slew);
     filter_.set_mode(p.filter_type);
+    filter_.set_punch(p.filter_punch);
 
     // Set envelope parameters
     envelope_.set_attack_coef(p.attack_coef);
@@ -305,8 +307,10 @@ public:
                          ? (int16_t)Q15(gstate->fm_mod.value)
                          : 0;
     int16_t fm_slew_coef = (int16_t)Q15(gstate->fm_slew.value * 0.06f);
-    if (fm_slew_coef < 1)
-      fm_slew_coef = 1; // never let a low fm_slew setting freeze tracking
+    if (fm_slew_coef < 1) {
+      // never let a low fm_slew setting freeze tracking
+      fm_slew_coef = 1;
+    }
     applyStableSlew(fm_slew_, fm_mod, fm_slew_coef);
     applyStableSlew(timb_slew_, (int16_t)Q15(gstate->timbre_mod.value),
                     TIMB_COLOR_SLEW_COEF_Q15);
@@ -315,13 +319,10 @@ public:
     int16_t timb_q15 = (int16_t)Q15(gstate->timbre.value);
     int16_t col_q15 = (int16_t)Q15(gstate->color.value);
 
-    const int32_t cut_t = Q15(gstate->cutoff.value);
-    const int32_t res_t = Q15(gstate->resonance.value);
-    const int32_t mix_t = gstate->filter_enabled ? Q15_ONE : 0;
-
-    SLEW_Q15(cut_slew_, cut_t, SLEW_COEF_FAST);
-    SLEW_Q15(res_slew_, res_t, SLEW_COEF_FAST);
-    SLEW_Q15(mix_slew_, mix_t, SLEW_COEF_SLOW);
+    SLEW_Q15(cut_slew_, Q15(gstate->cutoff.value), SLEW_COEF_FAST);
+    SLEW_Q15(res_slew_, Q15(gstate->resonance.value), SLEW_COEF_FAST);
+    SLEW_Q15(punch_slew_, Q15(gstate->filter_punch.value), SLEW_COEF_FAST);
+    SLEW_Q15(mix_slew_, gstate->filter_enabled ? Q15_ONE : 0, SLEW_COEF_SLOW);
 
     if (gstate->filter_type.value != last_filter_type_knob_) {
       filter_type_ =
@@ -355,6 +356,7 @@ public:
                       cut_slew_,
                       res_slew_,
                       filter_type_,
+                      (uint16_t)(punch_slew_ << 1), // Q15 -> 0..65534
                       dry_scale,
                       wet_scale,
                       ringmod_ratio,
@@ -403,6 +405,7 @@ private:
   float last_rel_ = -1.f;
   int32_t cut_slew_ = 0;
   int32_t res_slew_ = 0;
+  int32_t punch_slew_ = 0;
   int32_t mix_slew_ = 0;
   int32_t spread_slew_ = 0;
   RenderParams render_params_;

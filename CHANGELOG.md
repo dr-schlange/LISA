@@ -26,6 +26,7 @@
 - Add possibility to map any parameter to any pot fromthe parametere menu (custom row per layer)
 - Add modal to see where we need to catchup (usefull when switching between layers)
 - Add a per-voice ring modulator
+- Add filter "punch" from the Braids SVF
 
 ### Fixes
 
