@@ -44,10 +44,13 @@ const char *const modes[] = {
     "attenuator",
 };
 
-#define DEBUG false
+#ifndef DEBUG
+#define DEBUG 0
+#endif
 #define DEBUG_FREEZE true
 
 #define USE_UART_MIDI 0 // 0 = USB MIDI, 1 = UART MIDI
+#define MIDI_PACKETS_PER_LOOP 16
 
 #ifndef MAX_VOICES
 #define MAX_VOICES 8
@@ -68,6 +71,8 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #endif
 #define OLED_SDA 0
 #define OLED_SCL 1
+// set to 400000 if screen glitches
+#define OLED_I2C_HZ 1000000
 #define SCOPE_WIDTH 128
 #define SCREEN_REFRESH_TIME 60
 #define IDLETIME_BEFORE_ENGINE_SELECT_MS 5000

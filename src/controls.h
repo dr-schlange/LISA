@@ -4,7 +4,7 @@
   Copyright (c) 2026 Dr Schlange
   Licensed under GNU GPLv3
 
-  CV modulation modes (cv_mod1 / cv_mod2) from VIJA by Vadims Maksimovs (ledlaux.github.com)
+  CV modulation modes from VIJA by Vadims Maksimovs (ledlaux.github.com)
 */
 #pragma once
 // clang-format off

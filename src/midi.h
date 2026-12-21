@@ -73,6 +73,17 @@ static inline void apply_voice_mode(RuntimeState *gstate,
     break;
 #define CC_CASE_false(n, cc)
 
+static inline bool midi_available() {
+#if USE_UART_MIDI
+  return Serial1.available() > 0;
+#else
+  acquire_usb_lock();
+  const bool available = usb_midi.available() > 0;
+  release_usb_lock();
+  return available;
+#endif
+}
+
 static inline void handle_MIDI(RuntimeState *gstate, VoiceAllocator *voices) {
   static uint8_t running_status = 0;
   static uint8_t data_bytes[2] = {0};

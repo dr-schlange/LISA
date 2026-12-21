@@ -14,7 +14,9 @@
 #include "wavetable_streaming.h"
 #include "envelope.h"
 #include "vca.h"
+#include "ringmod.h"
 #include "vco.h"
+#include "profile.h"
 #include "global_state.h"
 // clang-format on
 
@@ -99,58 +101,6 @@ struct RenderParams {
   bool ringmod_sync;
 };
 
-class Carrier {
-public:
-  static inline int16_t buffer[257];
-
-  static inline void Init() {
-    for (int i = 0; i < 257; i++)
-      buffer[i] = Q15_ONE;
-    write_idx_ = 0;
-  }
-
-  static inline void stream_carrier(int16_t sample) {
-    buffer[write_idx_] = sample;
-    if (write_idx_ == 0)
-      buffer[256] = sample;
-    write_idx_ = (write_idx_ + 1) & 255;
-  }
-
-private:
-  static inline uint16_t write_idx_ = 0;
-};
-
-class RingMod {
-public:
-  // Q16, WT_RATIO_ONE == 1.0
-  inline void set_ratio(int32_t ratio) { ratio_ = ratio; }
-  // Q15 dry/wet
-  inline void set_amount(int16_t amount) { amount_ = amount; }
-  inline void set_sync(bool sync) { sync_ = sync; }
-
-  inline void reset() { phase_ = 0; }
-
-  inline void set_increment(uint32_t note_inc) {
-    carrier_inc_ = (uint32_t)(((int64_t)note_inc * ratio_) >> 16);
-  }
-
-  inline int32_t Process(int32_t in, uint32_t next, bool wrapped) {
-    if (sync_ && wrapped)
-      phase_ = (uint32_t)(((uint64_t)next * (uint32_t)ratio_) >> 16); // Q16 mul
-    else
-      phase_ += carrier_inc_;
-    const int32_t ringed = MUL_Q15(in, Interpolate824(Carrier::buffer, phase_));
-    return in + MUL_Q15(ringed - in, amount_);
-  }
-
-private:
-  int32_t ratio_ = WT_RATIO_ONE;
-  int16_t amount_ = 0;
-  bool sync_ = false;
-  uint32_t phase_ = 0;
-  uint32_t carrier_inc_ = 0;
-};
-
 class Voice {
 public:
   Vco vco;
@@ -182,10 +132,13 @@ public:
     age = global_age++;
   }
 
-  inline void render(int32_t mix_l[AUDIO_BLOCK], int32_t mix_r[AUDIO_BLOCK],
-                     const RenderParams &p, int32_t gain_l, int32_t gain_r) {
+  inline void __not_in_flash_func(render)(int32_t mix_l[AUDIO_BLOCK],
+                                          int32_t mix_r[AUDIO_BLOCK],
+                                          const RenderParams &p, int32_t gain_l,
+                                          int32_t gain_r) {
     if (!is_active(flags) && !is_sustained(flags) && env() < ENV_EPSILON_Q15)
       return;
+    PROF_BEGIN();
 
     // Compute pitch
     int16_t oscpitch =
@@ -207,8 +160,11 @@ public:
     ringmod_.set_sync(p.ringmod_sync);
     ringmod_.set_increment(note_inc);
 
+    PROF_LAP(PROF_PARAMS);
+
     // Render VCO
     const int16_t *audio = vco.Render();
+    PROF_LAP(PROF_VCO);
 
     // Set filter parameters
     filter_.set_frequency(
@@ -224,6 +180,7 @@ public:
     // Set VCA parameters
     vca_.set_velocity(velocity);
     vca_.set_gain(p.block_gain);
+    PROF_LAP(PROF_PARAMS);
 
     // VCO -> ringmod -> filter -> VCA -> pan
     for (int i = 0; i < AUDIO_BLOCK; i++) {
@@ -232,20 +189,25 @@ public:
       const int32_t dry_sample =
           ringmod_.Process(audio[i], next, next < master);
       master = next;
+      PROF_LAP(PROF_RING);
 
       // filter
       const int32_t wet_sample =
           constrain(filter_.Process(dry_sample), -Q15_ONE, Q15_ONE);
       const int32_t filtered =
           MUL_Q15(dry_sample, p.dry_scale) + MUL_Q15(wet_sample, p.wet_scale);
+      PROF_LAP(PROF_FILTER);
 
       // vca
       const int32_t v = vca_.Process(filtered, envelope_.Process());
+      PROF_LAP(PROF_VCA);
 
       // panning
       mix_l[i] += MUL_Q15(v, gain_l);
       mix_r[i] += MUL_Q15(v, gain_r);
+      PROF_LAP(PROF_PAN);
     }
+    PROF_COMMIT();
   }
 
   inline void resetPhase() { vco.reset_phase(); }
@@ -271,6 +233,10 @@ public:
       gain_l_[v] = gain_r_[v] = Q15_ONE;
     }
     queue_init(&cmd_queue_, sizeof(VoiceCommand), VOICE_CMD_QUEUE_DEPTH);
+  }
+
+  inline bool hasRoom() {
+    return queue_get_level(&cmd_queue_) < VOICE_CMD_QUEUE_DEPTH;
   }
 
   inline void enqueueNoteOn(int16_t pitch, int16_t velocity) {
@@ -303,8 +269,8 @@ public:
     queue_try_add(&cmd_queue_, &cmd);
   }
 
-  inline void renderAllVoices(int32_t mix_l[AUDIO_BLOCK],
-                              int32_t mix_r[AUDIO_BLOCK]) {
+  inline void __not_in_flash_func(renderAllVoices)(int32_t mix_l[AUDIO_BLOCK],
+                                                   int32_t mix_r[AUDIO_BLOCK]) {
     spread_mode_ = midi_get_group((uint8_t)(gstate_->spread_mode.value * 127.f),
                                   SPREAD_MODES);
     VoiceCommand cmd;

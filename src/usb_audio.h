@@ -46,6 +46,10 @@
 #define USB_AUDIO_IMPL_H
 #include <Adafruit_TinyUSB.h>
 
+#if DEBUG
+static volatile uint32_t dbg_usb_audio_skips = 0;
+#endif
+
 #if CFG_TUD_AUDIO
 
 static_assert(USB_AUDIO_RATE == SAMPLE_RATE,
@@ -173,16 +177,22 @@ bool tud_audio_get_req_entity_cb(uint8_t rhport,
   return false;
 }
 
-// Core 1, once per block. frames[] is (left << 16) | right, USB wants L,R
-// pairs. Only fills the FIFO (no lock), the USB IRQ on core 0 drains it.
+// Core 1, once per block
+// frames[] is (left << 16) | right, USB wants L,R
+// Only fills the FIFO (no lock), the USB IRQ on core 0 drains it.
 static __force_inline void usb_audio_push(const uint32_t frames[AUDIO_BLOCK]) {
   static int16_t pcm[AUDIO_BLOCK * 2];
   // The FIFO is overwritable: skip the block rather than overwrite data the USB
   // IRQ may be reading
   tu_fifo_t *ff = tud_audio_n_get_ep_in_ff(0);
-  if (!usb_audio_streaming || !tud_audio_mounted() || !ff ||
-      tu_fifo_remaining(ff) < sizeof(pcm))
+  if (!usb_audio_streaming || !tud_audio_mounted() || !ff)
     return;
+  if (tu_fifo_remaining(ff) < sizeof(pcm)) {
+#if DEBUG
+    dbg_usb_audio_skips++;
+#endif
+    return;
+  }
   for (int i = 0; i < AUDIO_BLOCK; i++) {
     pcm[2 * i] = (int16_t)(frames[i] >> 16);
     pcm[2 * i + 1] = (int16_t)(frames[i] & 0xffff);

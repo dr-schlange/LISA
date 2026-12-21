@@ -65,11 +65,44 @@ struct UIState {
 #if USE_SCREEN
 
 #if SSD1306
-Adafruit_SSD1306 display(128, 64, &Wire, -1);
+Adafruit_SSD1306 display(128, 64, &Wire, -1, OLED_I2C_HZ, OLED_I2C_HZ);
+
+static uint8_t flush_buf[1024];
+static uint8_t next_strip = 8;
+
+static inline void request_flush() {
+  memcpy(flush_buf, display.getBuffer(), sizeof(flush_buf));
+  next_strip = 0;
+}
+
+static inline bool flush_done() { return next_strip >= 8; }
+
+static inline void send_next_strip() {
+  if (flush_done()) {
+    return;
+  }
+  Wire.beginTransmission(0x3C);
+  Wire.write(0x00); // commands follow
+  Wire.write(0x22);
+  Wire.write(next_strip);
+  Wire.write(7); // strips next_strip to 7
+  Wire.write(0x21);
+  Wire.write(0);
+  Wire.write(127); // columns 0 to 127
+  Wire.endTransmission();
+  Wire.beginTransmission(0x3C);
+  Wire.write(0x40); // pixel data follows
+  Wire.write(flush_buf + 128 * next_strip, 128);
+  Wire.endTransmission();
+  next_strip++;
+}
+
 #endif
 
 #if SH110X
 Adafruit_SH1106G display = Adafruit_SH1106G(128, 64, &Wire, -1);
+
+static inline bool flush_done() { return true; }
 #endif
 
 void draw_splash() {
@@ -96,14 +129,18 @@ void draw_splash() {
   display.getTextBounds(version, 0, 0, &x1, &y1, &w, &h);
   display.setCursor((128 - w) / 2, 54);
   display.println(version);
+#if SSD1306
+  request_flush();
+#else
   display.display();
+#endif
 }
 
 static inline void setup_display() {
   Wire.setSDA(OLED_SDA);
   Wire.setSCL(OLED_SCL);
   Wire.begin();
-  Wire.setClock(400000);
+  Wire.setClock(OLED_I2C_HZ);
 
   bool display_ok = false;
 #if SSD1306
@@ -119,7 +156,11 @@ static inline void setup_display() {
   draw_splash();
   delay(4000);
   display.clearDisplay();
+#if SSD1306
+  request_flush();
+#else
   display.display();
+#endif
 }
 
 static inline void draw_catchup_modal(RuntimeState *gstate) {
@@ -168,7 +209,11 @@ inline void draw_scope(UIState *uistate, RuntimeState *gstate) {
   }
 
   draw_catchup_modal(gstate);
+#if SSD1306
+  request_flush();
+#else
   display.display();
+#endif
   uistate->scope_ready = false;
 }
 
@@ -251,7 +296,11 @@ inline void draw_live_scope(UIState *uistate, RuntimeState *gstate) {
     }
   }
   draw_catchup_modal(gstate);
+#if SSD1306
+  request_flush();
+#else
   display.display();
+#endif
   uistate->scope_ready = false;
 }
 
@@ -334,7 +383,11 @@ void draw_engine_ui(RuntimeState *gstate, UIState *uistate) {
     display.print(buf);
   }
   draw_catchup_modal(gstate);
+#if SSD1306
+  request_flush();
+#else
   display.display();
+#endif
 }
 
 static inline void draw_param(uint8_t x, uint8_t y, const char *name,
@@ -405,7 +458,11 @@ static inline void draw_all_parameters(UIState *uistate, RuntimeState *gstate) {
   }
 
   draw_catchup_modal(gstate);
+#if SSD1306
+  request_flush();
+#else
   display.display();
+#endif
 }
 
 static inline void draw_global_settings(UIState *uistate,
@@ -486,7 +543,11 @@ static inline void draw_global_settings(UIState *uistate,
     }
   }
 
+#if SSD1306
+  request_flush();
+#else
   display.display();
+#endif
 }
 
 static inline bool some_parameter_changed(RuntimeState *gstate) {
@@ -500,52 +561,59 @@ static inline bool some_parameter_changed(RuntimeState *gstate) {
 }
 
 static inline void draw_ui(RuntimeState *gstate, UIState *uistate) {
-  if (millis() - uistate->last_draw_time > SCREEN_REFRESH_TIME) {
-    uistate->last_draw_time = millis();
-    unsigned long idle = millis() - gstate->encoder.last_encoder_activity;
+  if (!flush_done()) {
+    // if there is still some stips to draw
+    return;
+  }
+  if (millis() - uistate->last_draw_time <= SCREEN_REFRESH_TIME) {
+    // if we try to refresh the screen too soon
+    return;
+  }
 
-    if (gstate->display_state == ENGINE_SETTINGS_CONFIG &&
-        idle > IDLETIME_BEFORE_ENGINE_SELECT_MS) {
-      gstate->display_state = ENGINE_SELECT_MODE;
-      gstate->encoder.state = ENGINE_SELECT;
-      SCHEDULE_REFRESH(gstate);
-      uistate->last_engine_draw = -1;
-    } else if (gstate->display_state == ENGINE_SELECT_MODE &&
-               idle > IDLETIME_BEFORE_SCOPE_DISPLAY_MS &&
-               gstate->oscilloscope_enabled) {
-      gstate->display_state = OSCILLOSCOPE_MODE;
-      SCHEDULE_REFRESH(gstate);
-      uistate->last_engine_draw = -1;
+  uistate->last_draw_time = millis();
+  unsigned long idle = millis() - gstate->encoder.last_encoder_activity;
+
+  if (gstate->display_state == ENGINE_SETTINGS_CONFIG &&
+      idle > IDLETIME_BEFORE_ENGINE_SELECT_MS) {
+    gstate->display_state = ENGINE_SELECT_MODE;
+    gstate->encoder.state = ENGINE_SELECT;
+    SCHEDULE_REFRESH(gstate);
+    uistate->last_engine_draw = -1;
+  } else if (gstate->display_state == ENGINE_SELECT_MODE &&
+             idle > IDLETIME_BEFORE_SCOPE_DISPLAY_MS &&
+             gstate->oscilloscope_enabled) {
+    gstate->display_state = OSCILLOSCOPE_MODE;
+    SCHEDULE_REFRESH(gstate);
+    uistate->last_engine_draw = -1;
+  }
+  switch (gstate->display_state) {
+  case OSCILLOSCOPE_MODE:
+    if (gstate->engine_idx >= braids::MACRO_OSC_SHAPE_LAST)
+      draw_live_scope(uistate, gstate);
+    else
+      draw_scope(uistate, gstate);
+    break;
+  case ENGINE_SELECT_MODE:
+  case ENGINE_SETTINGS_CONFIG:
+    if (REFRESH_IS_SCHEDULED(gstate) ||
+        gstate->engine_idx != uistate->last_engine_draw) {
+      draw_engine_ui(gstate, uistate);
+      uistate->last_engine_draw = gstate->engine_idx;
+      gstate->engine_updated = false;
     }
-    switch (gstate->display_state) {
-    case OSCILLOSCOPE_MODE:
-      if (gstate->engine_idx >= braids::MACRO_OSC_SHAPE_LAST)
-        draw_live_scope(uistate, gstate);
-      else
-        draw_scope(uistate, gstate);
-      break;
-    case ENGINE_SELECT_MODE:
-    case ENGINE_SETTINGS_CONFIG:
-      if (REFRESH_IS_SCHEDULED(gstate) ||
-          gstate->engine_idx != uistate->last_engine_draw) {
-        draw_engine_ui(gstate, uistate);
-        uistate->last_engine_draw = gstate->engine_idx;
-        gstate->engine_updated = false;
-      }
-      break;
-    case ALL_PARAMS_MODE:
-      if (REFRESH_IS_SCHEDULED(gstate)) {
-        draw_all_parameters(uistate, gstate);
-        gstate->engine_updated = false;
-      }
-      break;
-    case GLOBAL_SETTINGS:
-      if (REFRESH_IS_SCHEDULED(gstate)) {
-        draw_global_settings(uistate, gstate);
-        gstate->engine_updated = false;
-      }
-      break;
+    break;
+  case ALL_PARAMS_MODE:
+    if (REFRESH_IS_SCHEDULED(gstate)) {
+      draw_all_parameters(uistate, gstate);
+      gstate->engine_updated = false;
     }
+    break;
+  case GLOBAL_SETTINGS:
+    if (REFRESH_IS_SCHEDULED(gstate)) {
+      draw_global_settings(uistate, gstate);
+      gstate->engine_updated = false;
+    }
+    break;
   }
 }
 
@@ -555,8 +623,8 @@ static inline void saved_feedback(RuntimeState *gstate) {
 
   unsigned long now = millis();
   if (now - gstate->saved_start_time < SAVED_DISPLAY_MS) {
-    gstate->oscilloscope_enabled =
-        false; // we remove the scope the time to draw the message
+    // we remove the scope the time to draw the message
+    gstate->oscilloscope_enabled = false;
     display.clearDisplay();
     display.setTextSize(2);
     display.setTextColor(SCREEN_WHITE);
@@ -567,7 +635,11 @@ static inline void saved_feedback(RuntimeState *gstate) {
     display.getTextBounds(msg, 0, 0, &x1, &y1, &w, &h);
     display.setCursor((128 - w) / 2, (64 - h) / 2);
     display.println(msg);
+#if SSD1306
+    request_flush();
+#else
     display.display();
+#endif
   } else {
     gstate->show_saved_flag = false;
     gstate->oscilloscope_enabled = true; // we reactivate the scope

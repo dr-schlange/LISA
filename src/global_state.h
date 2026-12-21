@@ -87,7 +87,7 @@ enum PotsRow {
   X(spread_mode,    PP_SPREAD_MODE, "spm", "spread mode",   MIDI_SPREAD_MODE,   POT_C, 0.f,    false, true,  false) \
   X(voice_mode,     PP_VOICE_MODE,  "vmd", "voice mode",    MIDI_VOICE_MODE,    POT_C, 0.f,    false, true,  false) \
   X(ringmod_ratio,  PP_RINGMOD_RATIO, "rto", "rngmd ratio", MIDI_RINGMOD_RATIO, POT_C, 0.126f, false, true, true) \
-  X(ringmod_amount, PP_RINGMOD_AMOUNT, "rAm", "rngmd amount", MIDI_RINGMOD_AMOUNT, POT_C, 0.5f, false, true, true) \
+  X(ringmod_amount, PP_RINGMOD_AMOUNT, "rAm", "rngmd amount", MIDI_RINGMOD_AMOUNT, POT_C, 0.f, false, true, true) \
   X(ringmod_sync,   PP_RINGMOD_SYNC,  "rSy", "rngmd sync",    MIDI_RINGMOD_SYNC,    POT_C, 0.f,    false, true,  false)
 
 // clang-format on

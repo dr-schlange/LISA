@@ -29,13 +29,14 @@ CONFIG_FLAGS = $(if $(VOICES),-DMAX_VOICES=$(VOICES)) \
 	$(if $(SAMPLE_RATE),-DSAMPLE_RATE=$(SAMPLE_RATE)) \
 	$(if $(POTS),-DNUM_POTS=$(POTS)) \
 	$(if $(SCREEN),-DUSE_SCREEN=$(SCREEN)) \
-	$(if $(POT_SWITCH),-DPOT_SWITCH_PIN=$(POT_SWITCH))
+	$(if $(POT_SWITCH),-DPOT_SWITCH_PIN=$(POT_SWITCH)) \
+	$(if $(DEBUG),-DDEBUG=$(DEBUG))
 
 UF2 = $(BUILD_DIR)/rp2040.rp2040.$(BOARD_ID)/LISA.ino.uf2
 IMAGE = $(BUILD_DIR)/LISA-$(or $(CONFIG),$(BOARD))$(if $(filter-out 150,$(FREQ)),-$(FREQ)MHz).uf2
 FLAGS_FILE = $(BUILD_DIR)/flags-$(BOARD).txt
 
-.PHONY: all clean upload test FORCE
+.PHONY: all clean upload monitor dbg test FORCE
 
 all: compile
 

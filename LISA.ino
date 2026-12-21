@@ -89,9 +89,21 @@ static VoiceAllocator voices(&runtime_state);
 
 static I2S i2s_output(OUTPUT);
 
+#if DEBUG
+static volatile uint32_t dbg_audio_max_us = 0, dbg_audio_late = 0,
+                         dbg_i2s_underflows = 0;
+#define AUDIO_BLOCK_BUDGET_US                                                  \
+  ((uint32_t)(AUDIO_BLOCK * 1000000ull / SAMPLE_RATE))
+#endif
+
 // Audio engine
 void __not_in_flash_func(update_audio)() {
   FREEZE_CORE1_TICK();
+#if DEBUG
+  const uint32_t dbg_t0 = time_us_32();
+  if (i2s_output.getUnderflow())
+    dbg_i2s_underflows++;
+#endif
 
   if (runtime_state.engine_idx != runtime_state.last_engine_idx) {
     bool use_streaming =
@@ -108,7 +120,14 @@ void __not_in_flash_func(update_audio)() {
   memset(mix_l, 0, sizeof(mix_l));
   memset(mix_r, 0, sizeof(mix_r));
 
+#if PROF_ENABLED
+  const uint32_t prof_block_t0 = PROF_NOW();
   voices.renderAllVoices(mix_l, mix_r);
+  prof_block_cycles += PROF_NOW() - prof_block_t0;
+  prof_blocks++;
+#else
+  voices.renderAllVoices(mix_l, mix_r);
+#endif
 
 #if USE_SCREEN
   scope_fill(&ui_state, mix_l, runtime_state.oscilloscope_enabled);
@@ -128,6 +147,13 @@ void __not_in_flash_func(update_audio)() {
     int16_t s_right = (int16_t)MUL_Q15(sr, braids::wav_sine[idx]);
     frames[i] = ((uint32_t)(uint16_t)s_left << 16) | (uint16_t)s_right;
   }
+#if DEBUG
+  const uint32_t dbg_us = time_us_32() - dbg_t0;
+  if (dbg_us > dbg_audio_max_us)
+    dbg_audio_max_us = dbg_us;
+  if (dbg_us > AUDIO_BLOCK_BUDGET_US)
+    dbg_audio_late++;
+#endif
   i2s_output.write((const uint8_t *)frames, sizeof(frames));
   usb_audio_push(frames);
 }
@@ -492,7 +518,10 @@ void loop() {
   FREEZE_STAGE(FZ_MENU);
   handle_menu(&runtime_state);
   FREEZE_STAGE(FZ_MIDI);
-  handle_MIDI(&runtime_state, &voices);
+  for (int i = 0;
+       i < MIDI_PACKETS_PER_LOOP && voices.hasRoom() && midi_available(); i++) {
+    handle_MIDI(&runtime_state, &voices);
+  }
   apply_voice_mode(&runtime_state, &voices);
   handle_HR(&runtime_state, &voices);
   if (WavetableStreamingOscillator::isLiveMode()) {
@@ -503,7 +532,53 @@ void loop() {
   // features_send(runtime_state.midi_ch);
 #if USE_SCREEN
   FREEZE_STAGE(FZ_UI);
+#if DEBUG
+  {
+    static uint32_t max_us = 0, slow_draws = 0, last_print = 0;
+    const uint32_t t0 = micros();
+    draw_ui(&runtime_state, &ui_state);
+    const uint32_t us = micros() - t0;
+    if (us > max_us)
+      max_us = us;
+    if (us > 1000)
+      slow_draws++;
+    if (millis() - last_print > 2000) {
+      Serial.printf("ui: max %lu us, %lu > 1ms | audio: max %lu/%lu us, %lu "
+                    "late | i2s underflows %lu | usb skips %lu\n",
+                    max_us, slow_draws, dbg_audio_max_us, AUDIO_BLOCK_BUDGET_US,
+                    dbg_audio_late, dbg_i2s_underflows, dbg_usb_audio_skips);
+#if PROF_ENABLED
+      static const char *const names[PROF_STAGES] = {"params", "vco", "ring",
+                                                     "filter", "vca", "pan"};
+      const uint32_t cpu_mhz = F_CPU / 1000000;
+      const uint32_t vb = prof_voice_blocks ? prof_voice_blocks : 1;
+      const uint32_t nb = prof_blocks ? prof_blocks : 1;
+      Serial.printf("  per voice:");
+      for (int s = 0; s < PROF_STAGES; s++) {
+        // 64 bits: up to ~480M cycles in 2s, x10 overflows 32 bits
+        const uint32_t us10 =
+            (uint32_t)((uint64_t)prof_cycles[s] * 10 / cpu_mhz / vb);
+        Serial.printf(" %s %lu.%lu", names[s], us10 / 10, us10 % 10);
+      }
+      Serial.printf(" us | voices/block %lu.%lu | renderAllVoices %lu us\n",
+                    prof_voice_blocks / nb, prof_voice_blocks * 10 / nb % 10,
+                    prof_block_cycles / cpu_mhz / nb);
+      for (int s = 0; s < PROF_STAGES; s++)
+        prof_cycles[s] = 0;
+      prof_voice_blocks = prof_block_cycles = prof_blocks = 0;
+#endif
+      max_us = slow_draws = 0;
+      dbg_audio_max_us = dbg_audio_late = dbg_i2s_underflows = 0;
+      dbg_usb_audio_skips = 0;
+      last_print = millis();
+    }
+  }
+#else
   draw_ui(&runtime_state, &ui_state);
+#endif
+#if SSD1306
+  send_next_strip();
+#endif
 #endif
 
   FREEZE_STAGE(FZ_YIELD);
@@ -522,6 +597,7 @@ static inline void setup_soundcard() {
 }
 
 void setup1() {
+  prof_init();
   setup_soundcard();
   init_global_state(&runtime_state);
 }
