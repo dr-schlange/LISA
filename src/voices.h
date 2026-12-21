@@ -3,8 +3,6 @@
 
   Copyright (c) 2026 Dr Schlange
   Licensed under GNU GPLv3
-
-  Based on VIJA by Vadims Maksimovs (ledlaux.github.com)
 */
 #pragma once
 // clang-format off
@@ -189,50 +187,62 @@ public:
     if (!is_active(flags) && !is_sustained(flags) && env() < ENV_EPSILON_Q15)
       return;
 
-    filter_.set_frequency(
-        (int16_t)(CUTOFF_MIN + MUL_Q15(p.cut_slew, CUTOFF_SPAN)));
-    filter_.set_resonance((int16_t)p.res_slew);
-    filter_.set_mode(p.filter_type);
-
+    // Compute pitch
     int16_t oscpitch =
         pitch + (int16_t)MUL_Q15(p.fm_slew, 12 * 128) + p.pitch_bend;
     if (is_secondary(flags)) {
       oscpitch += (int16_t)((p.unison_detune - 0.5f) * 128.0f);
     }
+    // Set VCO parameters
     vco.set_pitch(oscpitch);
     vco.set_shape((int32_t)p.timbre + (int32_t)p.timb_slew,
                   (int32_t)p.color + (int32_t)p.color_slew);
     vco.set_gate(is_active(flags));
 
-    // Ringmod setup
+    // Set ringmod parameters
     uint32_t master = vco.osc.master_phase();
     const uint32_t note_inc = vco.osc.phase_increment();
     ringmod_.set_ratio(p.ringmod_ratio);
     ringmod_.set_amount(p.ringmod_amount);
     ringmod_.set_sync(p.ringmod_sync);
     ringmod_.set_increment(note_inc);
+
+    // Render VCO
     const int16_t *audio = vco.Render();
 
-    // Envelope setup
+    // Set filter parameters
+    filter_.set_frequency(
+        (int16_t)(CUTOFF_MIN + MUL_Q15(p.cut_slew, CUTOFF_SPAN)));
+    filter_.set_resonance((int16_t)p.res_slew);
+    filter_.set_mode(p.filter_type);
+
+    // Set envelope parameters
     envelope_.set_attack_coef(p.attack_coef);
     envelope_.set_release_coef(p.release_coef);
     envelope_.set_gate(is_active(flags) || is_sustained(flags));
-    // VCA setup
+
+    // Set VCA parameters
     vca_.set_velocity(velocity);
     vca_.set_gain(p.block_gain);
 
     // VCO -> ringmod -> filter -> VCA -> pan
     for (int i = 0; i < AUDIO_BLOCK; i++) {
+      // ringmod
       const uint32_t next = master + note_inc;
       const int32_t dry_sample =
           ringmod_.Process(audio[i], next, next < master);
       master = next;
-      const int32_t wet_raw = filter_.Process(dry_sample);
-      const int32_t wet_sample = constrain(wet_raw, -Q15_ONE, Q15_ONE);
+
+      // filter
+      const int32_t wet_sample =
+          constrain(filter_.Process(dry_sample), -Q15_ONE, Q15_ONE);
       const int32_t filtered =
           MUL_Q15(dry_sample, p.dry_scale) + MUL_Q15(wet_sample, p.wet_scale);
 
+      // vca
       const int32_t v = vca_.Process(filtered, envelope_.Process());
+
+      // panning
       mix_l[i] += MUL_Q15(v, gain_l);
       mix_r[i] += MUL_Q15(v, gain_r);
     }

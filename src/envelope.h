@@ -4,7 +4,7 @@
   Copyright (c) 2026 Dr Schlange
   Licensed under GNU GPLv3
 
-  Based on VIJA by Vadims Maksimovs (ledlaux.github.com)
+  Envelope algorithm from VIJA by Vadims Maksimovs (ledlaux.github.com)
 */
 #pragma once
 // clang-format off
