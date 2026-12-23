@@ -105,6 +105,16 @@ Adafruit_SH1106G display = Adafruit_SH1106G(128, 64, &Wire, -1);
 static inline bool flush_done() { return true; }
 #endif
 
+static inline void flush_now() {
+#if SSD1306
+  request_flush();
+  while (!flush_done())
+    send_next_strip();
+#else
+  display.display();
+#endif
+}
+
 void draw_splash() {
   int16_t x1, y1;
   uint16_t w, h;
@@ -129,11 +139,7 @@ void draw_splash() {
   display.getTextBounds(version, 0, 0, &x1, &y1, &w, &h);
   display.setCursor((128 - w) / 2, 54);
   display.println(version);
-#if SSD1306
-  request_flush();
-#else
-  display.display();
-#endif
+  flush_now();
 }
 
 static inline void setup_display() {
@@ -156,11 +162,7 @@ static inline void setup_display() {
   draw_splash();
   delay(4000);
   display.clearDisplay();
-#if SSD1306
-  request_flush();
-#else
-  display.display();
-#endif
+  flush_now();
 }
 
 static inline void draw_catchup_modal(RuntimeState *gstate) {
