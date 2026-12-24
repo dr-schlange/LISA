@@ -226,10 +226,9 @@ static inline void route_message(RuntimeState *gstate, VoiceAllocator *voices,
     }
   }
   switch (msg->cc) {
-#define X(n, pp, sl, lbl, cc, pot, def, flt, recv, hr, neu)                \
-  HR_CASE_##hr(n, cc)
-  EXT_PARAMS(X)
-  PLAIN_PARAMS(X)
+#define X(n, pp, sl, lbl, cc, pot, def, flt, recv, hr, neu) HR_CASE_##hr(n, cc)
+    EXT_PARAMS(X)
+    PLAIN_PARAMS(X)
 #undef X
   case MIDI_WT_AUTO_BLEND_K:
     WavetableStreamingOscillator::setBlendK(

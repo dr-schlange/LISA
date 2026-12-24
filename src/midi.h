@@ -49,7 +49,8 @@ static inline void send_all_cc_values(RuntimeState *gstate) {
 #undef X
   };
   for (const Parameter *p : all) {
-    send_midi_cc(p->midi_cc, (uint8_t)(p->value * 127.f + 0.5f), gstate->midi_ch);
+    send_midi_cc(p->midi_cc, (uint8_t)(p->value * 127.f + 0.5f),
+                 gstate->midi_ch);
   }
   send_midi_cc(MIDI_ENGINE_SEL,
                map(gstate->engine_idx, 0, NUM_ENGINES - 1, 0, 127),
@@ -224,10 +225,10 @@ static inline void handle_MIDI(RuntimeState *gstate, VoiceAllocator *voices) {
   if (IS_MIDI_CC(status)) {
     FREEZE_STAGE(FZ_MIDI_CC);
     switch (pitch_or_cc) {
-#define X(n, pp, sl, lbl, cc, pot, def, flt, recv, hr, neu)                \
+#define X(n, pp, sl, lbl, cc, pot, def, flt, recv, hr, neu)                    \
   CC_CASE_##recv(n, cc)
-  EXT_PARAMS(X)
-  PLAIN_PARAMS(X)
+      EXT_PARAMS(X)
+      PLAIN_PARAMS(X)
 #undef X
     case MIDI_ENGINE_SEL:
       gstate->engine_idx = map(cc_value, 0, 127, 0, NUM_ENGINES - 1);
