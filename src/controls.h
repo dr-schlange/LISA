@@ -80,7 +80,7 @@ static inline void handle_pot_parameter(Parameter *param, RuntimeState *gstate,
       param->value = param->smoothed;
     }
 
-    param->value = param->smoothed;
+    param->value = snap_to_neutral(param, param->smoothed, POT_SNAP_STEP);
     if (param->extended) {
       send_midi_cc(((ExtParameter *)param)->midi_cc, quantized,
                    gstate->midi_ch);

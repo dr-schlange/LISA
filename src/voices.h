@@ -321,10 +321,7 @@ public:
 
     SLEW_Q15(cut_slew_, Q15(gstate->cutoff.value), SLEW_COEF_FAST);
     SLEW_Q15(res_slew_, Q15(gstate->resonance.value), SLEW_COEF_FAST);
-    int32_t amount_t = 2 * Q15(gstate->filter_amount.value) - Q15_ONE;
-    if (abs(amount_t) < Q15(0.02f)) {
-      amount_t = 0;
-    }
+    const int32_t amount_t = 2 * Q15(gstate->filter_amount.value) - Q15_ONE;
     SLEW_Q15(amount_slew_, amount_t, SLEW_COEF_FAST);
     SLEW_Q15(mix_slew_, gstate->filter_enabled ? Q15_ONE : 0, SLEW_COEF_SLOW);
 

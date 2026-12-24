@@ -176,6 +176,8 @@ static_assert(MAX_VOICES % 2 == 0, "MAX_VOICES must be even for unison mode");
 #define MIDI_UART_RX 13
 
 #define POT_READ_POLL_MS 4
+#define MIDI_SNAP_STEP (0.6f / 127.f) // snap to center for MIDI
+#define POT_SNAP_STEP 0.01f           // snap to center for pots
 #define CATCHUP_MODAL_HYST 0.01f
 #define CATCHUP_MODAL_MS 1000
 #define POT_A A0 // GPIO26

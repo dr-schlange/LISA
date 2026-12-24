@@ -55,41 +55,43 @@ enum PotsRow {
 };
 
 // clang-format off
-// (n, pp, sl, lbl, cc, pot, def, needs_filter, recv, hr)
+// (n, pp, sl, lbl, cc, pot, def, needs_filter, recv, hr, neutral)
+// neutral is the value that means "no change", basically a kind of snap to center, and -1 is used to say none
 #define EXT_PARAMS(X)                                                                                              \
-  X(timbre,        PP_TIMBRE,      "tmb", "tmbr amt",      MIDI_TIMBRE,        POT_A, 0.4f,   false, false, true)  \
-  X(color,         PP_COLOR,       "clr", "colr amt",      MIDI_COLOR,         POT_B, 0.3f,   false, false, true)  \
-  X(cutoff,        PP_CUTOFF,      "ctf", "cutoff",        MIDI_CUTOFF,        POT_C, 1.0f,   true,  true,  true)  \
-  X(resonance,     PP_RESONANCE,   "res", "resonance",     MIDI_RESONANCE,     POT_B, 0.25f,  true,  true,  true)  \
-  X(timbre_mod,    PP_TIMBRE_MOD,  "tmd", "tmbr mod",      MIDI_TIMBRE_MOD,    POT_B, 0.f,    false, true,  true)  \
-  X(color_mod,     PP_COLOR_MOD,   "cld", "colr mod",      MIDI_COLOR_MOD,     POT_B, 0.f,    false, true,  true)  \
-  X(fm_mod,        PP_FM_MOD,      "fm",  "fm mod",        MIDI_FM_MOD,        POT_C, 0.f,    false, true,  true)  \
-  X(master_volume, PP_VOLUME,      "vol", "mast vol",      MIDI_MASTER_VOL,    POT_A, 0.7f,   false, true,  true)  \
-  X(env_attack,    PP_ATTACK,      "atk", "envl atk",      MIDI_ATTACK,        POT_A, 0.009f, false, true,  true)  \
-  X(env_release,   PP_RELEASE,     "rel", "envl rel",      MIDI_RELEASE,       POT_B, 0.01f,  false, true,  true)  \
-  X(unison_detune, PP_DETUNE,      "dtu", "unison detune", MIDI_UNISON_DETUNE, POT_C, 0.55f,  false, true,  true)  \
-  X(panning,       PP_PAN,         "pan", "panning",       MIDI_PANNING,       POT_C, 0.5f,   false, true,  true)  \
-  X(b1,            PP_B1,          "b1",  "b1",            MIDI_B1,            POT_B, 0.01f,  false, false, false) \
-  X(b2,            PP_B2,          "b2",  "b2",            MIDI_B2,            POT_C, 0.01f,  false, false, false) \
-  X(b3,            PP_B3,          "b3",  "b3",            MIDI_B3,            POT_C, 0.01f,  false, false, false) \
-  X(b4,            PP_B4,          "b4",  "b4",            MIDI_B4,            POT_C, 0.01f,  false, false, false) \
-  X(b5,            PP_B5,          "b5",  "b5",            MIDI_B5,            POT_C, 0.01f,  false, false, false) \
-  X(b6,            PP_B6,          "b6",  "b6",            MIDI_B6,            POT_C, 0.01f,  false, false, false) \
-  X(b7,            PP_B7,          "b7",  "b7",            MIDI_B7,            POT_C, 0.01f,  false, false, false) \
-  X(b8,            PP_B8,          "b8",  "b8",            MIDI_B8,            POT_C, 0.01f,  false, false, false)
+  X(timbre,        PP_TIMBRE,      "tmb", "tmbr amt",      MIDI_TIMBRE,        POT_A, 0.4f,   false, false, true, -1.f)  \
+  X(color,         PP_COLOR,       "clr", "colr amt",      MIDI_COLOR,         POT_B, 0.3f,   false, false, true, -1.f)  \
+  X(cutoff,        PP_CUTOFF,      "ctf", "cutoff",        MIDI_CUTOFF,        POT_C, 1.0f,   true,  true,  true, -1.f)  \
+  X(resonance,     PP_RESONANCE,   "res", "resonance",     MIDI_RESONANCE,     POT_B, 0.25f,  true,  true,  true, -1.f)  \
+  X(timbre_mod,    PP_TIMBRE_MOD,  "tmd", "tmbr mod",      MIDI_TIMBRE_MOD,    POT_B, 0.f,    false, true,  true, -1.f)  \
+  X(color_mod,     PP_COLOR_MOD,   "cld", "colr mod",      MIDI_COLOR_MOD,     POT_B, 0.f,    false, true,  true, -1.f)  \
+  X(fm_mod,        PP_FM_MOD,      "fm",  "fm mod",        MIDI_FM_MOD,        POT_C, 0.f,    false, true,  true, -1.f)  \
+  X(master_volume, PP_VOLUME,      "vol", "mast vol",      MIDI_MASTER_VOL,    POT_A, 0.7f,   false, true,  true, -1.f)  \
+  X(env_attack,    PP_ATTACK,      "atk", "envl atk",      MIDI_ATTACK,        POT_A, 0.009f, false, true,  true, -1.f)  \
+  X(env_release,   PP_RELEASE,     "rel", "envl rel",      MIDI_RELEASE,       POT_B, 0.01f,  false, true,  true, -1.f)  \
+  X(unison_detune, PP_DETUNE,      "dtu", "unison detune", MIDI_UNISON_DETUNE, POT_C, 0.55f,  false, true,  true, 0.5f)  \
+  X(panning,       PP_PAN,         "pan", "panning",       MIDI_PANNING,       POT_C, 0.5f,   false, true,  true, 0.5f)  \
+  X(b1,            PP_B1,          "b1",  "b1",            MIDI_B1,            POT_B, 0.01f,  false, false, false, -1.f) \
+  X(b2,            PP_B2,          "b2",  "b2",            MIDI_B2,            POT_C, 0.01f,  false, false, false, -1.f) \
+  X(b3,            PP_B3,          "b3",  "b3",            MIDI_B3,            POT_C, 0.01f,  false, false, false, -1.f) \
+  X(b4,            PP_B4,          "b4",  "b4",            MIDI_B4,            POT_C, 0.01f,  false, false, false, -1.f) \
+  X(b5,            PP_B5,          "b5",  "b5",            MIDI_B5,            POT_C, 0.01f,  false, false, false, -1.f) \
+  X(b6,            PP_B6,          "b6",  "b6",            MIDI_B6,            POT_C, 0.01f,  false, false, false, -1.f) \
+  X(b7,            PP_B7,          "b7",  "b7",            MIDI_B7,            POT_C, 0.01f,  false, false, false, -1.f) \
+  X(b8,            PP_B8,          "b8",  "b8",            MIDI_B8,            POT_C, 0.01f,  false, false, false, -1.f)
 
-// (n, pp, sl, lbl, cc, pot, def, needs_filter, recv, hr)
+// (n, pp, sl, lbl, cc, pot, def, needs_filter, recv, hr, neutral)
+// neutral is the value that means "no change", basically a kind of snap to center, and -1 is used to say none
 #define PLAIN_PARAMS(X)                                                                                            \
-  X(filter_type,    PP_FILTER_TYPE, "typ", "filt type",     MIDI_FILTER_TYPE,   POT_A, 0.f,    true,  true,  false) \
-  X(filter_amount,   PP_FILTER_AMOUNT, "amt", "filt amount",   MIDI_FILTER_AMOUNT,  POT_C, 0.5f,   true,  true,  true)  \
-  X(gain,           PP_GAIN,        "gai", "gain",          MIDI_GAIN,          POT_B, 0.25f,  false, true,  true)  \
-  X(fm_slew,        PP_FM_SLEW,     "fsl", "fm slew",       MIDI_FM_SLEW,       POT_C, 0.05f,  false, true,  true)  \
-  X(spread,         PP_SPREAD,      "spr", "spread",        MIDI_SPREAD,        POT_C, 0.f,    false, true,  true)  \
-  X(spread_mode,    PP_SPREAD_MODE, "spm", "spread mode",   MIDI_SPREAD_MODE,   POT_C, 0.f,    false, true,  false) \
-  X(voice_mode,     PP_VOICE_MODE,  "vmd", "voice mode",    MIDI_VOICE_MODE,    POT_C, 0.f,    false, true,  false) \
-  X(ringmod_ratio,  PP_RINGMOD_RATIO, "rto", "rngmd ratio", MIDI_RINGMOD_RATIO, POT_C, 0.126f, false, true, true) \
-  X(ringmod_amount, PP_RINGMOD_AMOUNT, "rAm", "rngmd amount", MIDI_RINGMOD_AMOUNT, POT_C, 0.f, false, true, true) \
-  X(ringmod_sync,   PP_RINGMOD_SYNC,  "rSy", "rngmd sync",    MIDI_RINGMOD_SYNC,    POT_C, 0.f,    false, true,  false)
+  X(filter_type,    PP_FILTER_TYPE, "typ", "filt type",     MIDI_FILTER_TYPE,   POT_A, 0.f,    true,  true,  false, -1.f) \
+  X(filter_amount,   PP_FILTER_AMOUNT, "amt", "filt amount",   MIDI_FILTER_AMOUNT,  POT_C, 0.5f,   true,  true,  true, 0.5f)  \
+  X(gain,           PP_GAIN,        "gai", "gain",          MIDI_GAIN,          POT_B, 0.25f,  false, true,  true, -1.f)  \
+  X(fm_slew,        PP_FM_SLEW,     "fsl", "fm slew",       MIDI_FM_SLEW,       POT_C, 0.05f,  false, true,  true, -1.f)  \
+  X(spread,         PP_SPREAD,      "spr", "spread",        MIDI_SPREAD,        POT_C, 0.f,    false, true,  true, -1.f)  \
+  X(spread_mode,    PP_SPREAD_MODE, "spm", "spread mode",   MIDI_SPREAD_MODE,   POT_C, 0.f,    false, true,  false, -1.f) \
+  X(voice_mode,     PP_VOICE_MODE,  "vmd", "voice mode",    MIDI_VOICE_MODE,    POT_C, 0.f,    false, true,  false, -1.f) \
+  X(ringmod_ratio,  PP_RINGMOD_RATIO, "rto", "rngmd ratio", MIDI_RINGMOD_RATIO, POT_C, 0.126f, false, true, true, (16.f / 127.f)) \
+  X(ringmod_amount, PP_RINGMOD_AMOUNT, "rAm", "rngmd amount", MIDI_RINGMOD_AMOUNT, POT_C, 0.f, false, true, true, -1.f) \
+  X(ringmod_sync,   PP_RINGMOD_SYNC,  "rSy", "rngmd sync",    MIDI_RINGMOD_SYNC,    POT_C, 0.f,    false, true,  false, -1.f)
 
 // clang-format on
 
@@ -123,13 +125,14 @@ enum GlobalSettings {
   bool screen_locked;                                                          \
   ResolutionMode resolution_mode;                                              \
   uint8_t midi_cc;                                                             \
-  int8_t catchup_side // which side of the pots is the current value
+  int8_t catchup_side; /* which side of the pots is the current value */       \
+  float neutral
 
 struct Parameter {
   BASE_PARAMETER;
 };
 
-#define ParameterNew(gpio_, midi_cc_, val_)                                    \
+#define ParameterNew(gpio_, midi_cc_, val_, neu_)                              \
   {.extended = false,                                                          \
    .value = val_,                                                              \
    .last_value = (uint8_t)val_,                                                \
@@ -137,7 +140,8 @@ struct Parameter {
    .gpio = gpio_,                                                              \
    .screen_locked = false,                                                     \
    .resolution_mode = RES_CATCHUP,                                             \
-   .midi_cc = midi_cc_}
+   .midi_cc = midi_cc_,                                                        \
+   .neutral = neu_}
 
 struct ExtParameter {
   BASE_PARAMETER;
@@ -166,12 +170,12 @@ struct ExtParameter {
 #define KINETIC_DAMPING_DEFAULT 0.4f
 #define KINETIC_STIFFNESS_DEFAULT 0.4f
 
-#define ExtParameterNew(gpio_, midi_cc_, val_)                                 \
+#define ExtParameterNew(gpio_, midi_cc_, val_, neu_)                           \
   {                                                                            \
     .extended = true, .value = val_, .last_value = (uint8_t)val_,              \
     .smoothed = val_, .gpio = gpio_, .screen_locked = false,                   \
-    .resolution_mode = RES_CATCHUP, .midi_cc = midi_cc_, .mode = POT_NORMAL,   \
-    .locked = false,                                                           \
+    .resolution_mode = RES_CATCHUP, .midi_cc = midi_cc_, .neutral = neu_,      \
+    .mode = POT_NORMAL, .locked = false,                                       \
     .kinetic = {                                                               \
         .mass =                                                                \
             {                                                                  \
@@ -182,6 +186,7 @@ struct ExtParameter {
                 .gpio = gpio_,                                                 \
                 .screen_locked = false,                                        \
                 .resolution_mode = RES_CATCHUP,                                \
+                .neutral = -1.f,                                               \
             },                                                                 \
         .damping =                                                             \
             {                                                                  \
@@ -192,6 +197,7 @@ struct ExtParameter {
                 .gpio = gpio_,                                                 \
                 .screen_locked = false,                                        \
                 .resolution_mode = RES_CATCHUP,                                \
+                .neutral = -1.f,                                               \
             },                                                                 \
         .stiffness =                                                           \
             {                                                                  \
@@ -202,6 +208,7 @@ struct ExtParameter {
                 .gpio = gpio_,                                                 \
                 .screen_locked = false,                                        \
                 .resolution_mode = RES_CATCHUP,                                \
+                .neutral = -1.f,                                               \
             },                                                                 \
         .last_pos = 0.f,                                                       \
         .velocity = 0.f,                                                       \
@@ -333,10 +340,16 @@ static inline const PotParam *pots_row_slots(const RuntimeState *gstate,
                            : POTS_ROWS[row - 1];
 }
 
+static inline float snap_to_neutral(const Parameter *p, float value,
+                                    float step) {
+  return (p->neutral >= 0.f && fabsf(value - p->neutral) <= step) ? p->neutral
+                                                                  : value;
+}
+
 static inline Parameter *param_by_id(RuntimeState *gstate, PotParam id) {
   const bool filter = gstate->filter_enabled;
   switch (id) {
-#define X(n, pp, sl, lbl, cc, pot, def, needs_filter, recv, hr)                \
+#define X(n, pp, sl, lbl, cc, pot, def, needs_filter, recv, hr, neu)           \
   case pp:                                                                     \
     return (needs_filter && !filter) ? NULL : (Parameter *)&(gstate->n);
     EXT_PARAMS(X)
@@ -403,12 +416,12 @@ static inline void init_global_state(RuntimeState *gstate) {
   gstate->encoder_status = NO_ACTION;
 
   // clang-format off
-#define X(n, pp, sl, lbl, cc, pot, def, flt, recv, hr)                         \
-  gstate->n = ExtParameterNew(pot, cc, def);
+#define X(n, pp, sl, lbl, cc, pot, def, flt, recv, hr, neu)                \
+  gstate->n = ExtParameterNew(pot, cc, def, neu);
   EXT_PARAMS(X)
 #undef X
-#define X(n, pp, sl, lbl, cc, pot, def, flt, recv, hr)                         \
-  gstate->n = ParameterNew(pot, cc, def);
+#define X(n, pp, sl, lbl, cc, pot, def, flt, recv, hr, neu)                \
+  gstate->n = ParameterNew(pot, cc, def, neu);
   PLAIN_PARAMS(X)
 #undef X
   // clang-format on

@@ -189,6 +189,10 @@ static inline void draw_catchup_modal(RuntimeState *gstate) {
     display.setCursor(x + 58, ry + 1);
     display.print(p->smoothed < p->value ? '>' : '<');
     display.drawRect(bx, ry, bw, 8, SCREEN_WHITE);
+    if (p->neutral >= 0.f) {
+      display.drawFastVLine(bx + (int16_t)(p->neutral * (bw - 1)), ry + 2, 4,
+                            SCREEN_WHITE);
+    }
     display.drawFastVLine(bx + (int16_t)(p->value * (bw - 1)), ry - 1, 10,
                           SCREEN_WHITE); // locked value
     display.fillRect(bx + (int16_t)(p->smoothed * (bw - 3)), ry + 2, 3, 4,
@@ -402,7 +406,11 @@ static inline void draw_param(uint8_t x, uint8_t y, const char *name,
   display.print(name);
   display.drawRect(x - 3, y - 1, 23, 10,
                    p->screen_locked ? SCREEN_BLACK : SCREEN_WHITE);
-  display.fillRect(x - 2, y, p->value * 21, 8, SCREEN_INVERSE);
+  const int16_t from = p->neutral >= 0.f ? p->neutral * 21 : 0;
+  const int16_t to = p->value * 21;
+  display.fillRect(x - 2 + min(from, to), y, abs(to - from), 8, SCREEN_INVERSE);
+  if (p->neutral >= 0.f)
+    display.drawFastVLine(x - 2 + from, y - 1, 10, SCREEN_INVERSE);
 }
 
 static inline void draw_all_parameters(UIState *uistate, RuntimeState *gstate) {
